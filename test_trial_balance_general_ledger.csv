@@ -1,0 +1,17 @@
+Date,Reference,Vendor,Account_Code,Category,Description,Debit,Credit,Payment_Method
+2026-11-01,INV-4001,Brookfield Commercial Properties,6100,Rent & Lease,Monthly commercial office lease,6450.00,0.00,ACH
+2026-11-02,DEP-9001,Stripe Merchant Settlement,4000,Revenue,Customer SaaS subscription payout,0.00,18420.50,Wire
+2026-11-02,INV-4002,ConEdison Electric Power,6200,Utilities,Monthly electric utility bill,418.75,0.00,ACH
+2026-11-03,INV-4003,Gusto Payroll Services,6000,Payroll,Biweekly salaried payroll run,22840.00,0.00,ACH
+2026-11-04,INV-4005,Amazon Web Services,6300,Software & Cloud,Production cloud compute cluster,3140.25,0.00,ACH
+2026-11-05,INV-4006,CloudHost Inc,6300,Software & Cloud,Compute cluster expansion tranche A,4890.00,0.00,ACH
+2026-11-05,INV-4007,CloudHost Inc,6300,Software & Cloud,Compliance firewall cluster tranche B,4930.00,0.00,ACH
+2026-11-07,INV-4008,Delta Air Lines,6400,Travel,Roundtrip airfare executive client summit,1825.40,0.00,Corporate Card
+2026-11-09,DEP-9002,Northwind Enterprise Client,4000,Revenue,Enterprise annual contract payment received,0.00,12750.00,Wire
+2026-11-10,INV-4010,AT&T Business Fiber,6210,Utilities,Office fiber internet service,295.00,0.00,ACH
+2026-11-13,INV-4014,Wilson Sonsini Legal Counsel,6500,Legal & Advisory,Corporate contract legal review,4250.00,0.00,Wire
+2026-11-16,INV-4016,Datadog Inc,6300,Software & Cloud,Cloud observability logs SaaS subscription,1620.00,0.00,Corporate Card
+2026-11-19,DEP-9004,Square Merchant Payout,4000,Revenue,Daily merchant card sales settlement,0.00,6890.15,ACH
+2026-11-21,INV-4020,State Department of Revenue,6600,Taxes & Regulatory,Monthly sales tax remittance filing,2910.00,0.00,ACH
+2026-11-24,,Marriott Hotels,6400,Travel,Hotel lodging onsite client audit,1680.00,0.00,Corporate Card
+2026-11-26,,Office Depot Supplies,6700,Office Supplies,Printer ink and paper restock,245.60,0.00,Corporate Card

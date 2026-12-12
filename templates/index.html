@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuditAI — AI-Powered Financial Auditing &amp; Accounting Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-canvas: #06080d;
+            --bg-surface: #0c1018;
+            --bg-elevated: #111724;
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-strong: rgba(255, 255, 255, 0.16);
+            --text-primary: #f4f7fb;
+            --text-secondary: #9aa6b8;
+            --text-muted: #64748b;
+            --cyan: #38bdf8;
+            --indigo: #6366f1;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #f43f5e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg-canvas);
+            color: var(--text-primary);
+            font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .mono {
+            font-family: "JetBrains Mono", ui-monospace, monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Ambient architectural grid + radial aurora */
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 56px 56px;
+            mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 45%, transparent 100%);
+        }
+
+        .bg-glow {
+            position: fixed;
+            top: -180px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 980px;
+            height: 460px;
+            pointer-events: none;
+            z-index: 0;
+            background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.14), rgba(99, 102, 241, 0.08) 45%, transparent 72%);
+            filter: blur(40px);
+        }
+
+        .page-shell {
+            position: relative;
+            z-index: 1;
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 0 1.5rem 5rem;
+        }
+
+        /* Top Navigation */
+        .navbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1.25rem 0;
+            border-bottom: 1px solid var(--border-subtle);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.7rem;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-weight: 800;
+            font-size: 1.15rem;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-mark {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, var(--cyan), var(--indigo));
+            display: grid;
+            place-items: center;
+            color: #04070c;
+            font-weight: 800;
+            font-size: 0.85rem;
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.32rem 0.75rem;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .pulse-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            animation: pulseRing 2.2s infinite;
+        }
+
+        @keyframes pulseRing {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+            70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* Animated Beam CTA Button (21st.dev / UIverse style) */
+        .btn-beam {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.55rem;
+            padding: 0.78rem 1.5rem;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #38bdf8, #6366f1);
+            color: #05080f;
+            font-weight: 700;
+            font-size: 0.94rem;
+            text-decoration: none;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 10px 30px -8px rgba(56, 189, 248, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+
+        .btn-beam:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.06);
+            box-shadow: 0 16px 36px -8px rgba(56, 189, 248, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+        }
+
+        .btn-outline {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.78rem 1.35rem;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            font-weight: 600;
+            font-size: 0.92rem;
+            text-decoration: none;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .btn-outline:hover {
+            border-color: var(--cyan);
+            background: rgba(56, 189, 248, 0.07);
+        }
+
+        .btn-sm {
+            padding: 0.48rem 0.95rem;
+            font-size: 0.84rem;
+            border-radius: 8px;
+        }
+
+        /* Hero Split Layout */
+        .hero {
+            display: grid;
+            grid-template-columns: 1.12fr 0.88fr;
+            gap: 2.5rem;
+            align-items: center;
+            padding: 4.25rem 0 3.5rem;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.32rem 0.8rem;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            color: var(--cyan);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            margin-bottom: 1.15rem;
+        }
+
+        .hero h1 {
+            font-size: clamp(2.15rem, 4.2vw, 3.35rem);
+            line-height: 1.09;
+            font-weight: 800;
+            letter-spacing: -0.035em;
+            margin-bottom: 1.15rem;
+            background: linear-gradient(180deg, #ffffff 30%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .hero-copy {
+            font-size: 1.05rem;
+            color: var(--text-secondary);
+            max-width: 580px;
+            margin-bottom: 1.75rem;
+        }
+
+        .hero-cta-row {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+        }
+
+        .spec-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.35rem;
+            padding-top: 1.25rem;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .spec-item span {
+            display: block;
+            font-size: 0.73rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .spec-item strong {
+            font-size: 0.96rem;
+            color: var(--text-primary);
+            font-weight: 700;
+        }
+
+        /* Live Telemetry Preview Window */
+        .preview-card {
+            background: linear-gradient(180deg, rgba(20, 27, 42, 0.95), rgba(11, 15, 24, 0.98));
+            border: 1px solid var(--border-strong);
+            border-radius: 16px;
+            padding: 1.25rem;
+            box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .preview-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border-subtle);
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .window-dots {
+            display: inline-flex;
+            gap: 0.35rem;
+        }
+
+        .window-dots i {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.18);
+            display: block;
+        }
+
+        .sim-row {
+            background: rgba(255, 255, 255, 0.025);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 0.75rem 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .sim-title {
+            font-size: 0.84rem;
+            font-weight: 700;
+        }
+
+        .sim-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .score-pill {
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .pill-high { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.35); }
+        .pill-med { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+        .pill-low { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+
+        .sim-cite {
+            background: rgba(56, 189, 248, 0.06);
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            border-radius: 10px;
+            padding: 0.85rem;
+            font-size: 0.81rem;
+            color: var(--text-secondary);
+        }
+
+        .sim-cite strong {
+            color: var(--cyan);
+            font-size: 0.76rem;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+
+        /* Architecture Pipeline Strip */
+        .section-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title-row h2 {
+            font-size: 1.45rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .section-title-row p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .pipeline {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.85rem;
+            margin-bottom: 3rem;
+        }
+
+        .pipe-step {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 1rem;
+            position: relative;
+        }
+
+        .pipe-num {
+            font-size: 0.72rem;
+            color: var(--cyan);
+            font-weight: 700;
+            margin-bottom: 0.35rem;
+        }
+
+        .pipe-step h4 {
+            font-size: 0.94rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .pipe-step p {
+            font-size: 0.81rem;
+            color: var(--text-muted);
+        }
+
+        /* Bento Spotlight Feature Cards (ReactBits style) */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.15rem;
+        }
+
+        .card {
+            position: relative;
+            background: var(--bg-surface);
+            padding: 1.5rem;
+            border-radius: 14px;
+            border: 1px solid var(--border-subtle);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 189, 248, 0.11), transparent 55%);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            pointer-events: none;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(56, 189, 248, 0.35);
+        }
+
+        .card:hover::before {
+            opacity: 1;
+        }
+
+        .card-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.26);
+            color: var(--cyan);
+            display: grid;
+            place-items: center;
+            font-size: 0.88rem;
+            font-weight: 800;
+            margin-bottom: 0.9rem;
+        }
+
+        .card h3 {
+            color: var(--text-primary);
+            margin-bottom: 0.45rem;
+            font-size: 1.04rem;
+            font-weight: 700;
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+        }
+
+        @media (max-width: 980px) {
+            .hero {
+                grid-template-columns: 1fr;
+                padding-top: 2.5rem;
+            }
+            .pipeline {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 620px) {
+            .pipeline,
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <div class="page-shell">
+        <nav class="navbar">
+            <a href="/" class="brand">
+                <span class="brand-mark mono">AI</span>
+                <span>AuditAI</span>
+            </a>
+            <div class="nav-right">
+                <span class="nav-pill"><span class="pulse-dot"></span> 9 Calibrated ML Models • Groq RAG</span>
+                {% if current_user %}
+                    <span class="nav-pill mono">{{ current_user.email }}</span>
+                    <a href="/dashboard" class="btn-beam btn-sm">Open Workspace →</a>
+                    <a href="/logout" class="btn-outline btn-sm">Sign Out</a>
+                {% elif auth_enabled %}
+                    <a href="/login" class="btn-outline btn-sm">Log In</a>
+                    <a href="/signup" class="btn-beam btn-sm">Sign Up</a>
+                {% else %}
+                    <a href="/dashboard" class="btn-beam btn-sm">Open Workspace →</a>
+                {% endif %}
+            </div>
+        </nav>
+
+        <section class="hero">
+            <div>
+                <span class="eyebrow">Hybrid Dual-AI Auditing Engine</span>
+                <h1>Continuous Financial Integrity without Spreadsheet Blind Spots</h1>
+                <p class="hero-copy">
+                    Pair calibrated Machine Learning anomaly scoring (0–100 Low/Medium/High tiers, split-payment detection, Benford's Law, &amp; off-hours checks) with citation-backed Groq RAG across ledgers, bank statements, and PDFs.
+                </p>
+                <div class="hero-cta-row">
+                    <a href="/dashboard" class="btn-beam">Go to Dashboard →</a>
+                    <a href="#capabilities" class="btn-outline">Explore 4.2 Engine</a>
+                </div>
+                <div class="spec-strip">
+                    <div class="spec-item">
+                        <span>Per-Row Scoring</span>
+                        <strong class="mono">0–100 + Tiers</strong>
+                    </div>
+                    <div class="spec-item">
+                        <span>Forensic Checks</span>
+                        <strong class="mono">5 Audit Layers</strong>
+                    </div>
+                    <div class="spec-item">
+                        <span>AI Categorizer</span>
+                        <strong class="mono">Chart of Accounts</strong>
+                    </div>
+                    <div class="spec-item">
+                        <span>Formats Supported</span>
+                        <strong class="mono">PDF • CSV • XLSX</strong>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="preview-card" aria-label="Live Dual-AI Audit Telemetry Preview">
+                <div class="preview-top">
+                    <span class="window-dots"><i></i><i></i><i></i></span>
+                    <span class="mono">audit_telemetry • dual-ai</span>
+                </div>
+                <div class="sim-row">
+                    <div>
+                        <div class="sim-title">Row 23 — Gusto Payroll Services</div>
+                        <div class="sim-sub">Duplicate amount ($22,840.00) • Prior vendor/acct spike</div>
+                    </div>
+                    <span class="score-pill pill-high mono">84/100 HIGH</span>
+                </div>
+                <div class="sim-row">
+                    <div>
+                        <div class="sim-title">Rows 11–12 — CloudHost Structuring</div>
+                        <div class="sim-sub">Split payment ($9,750 across 2 txns in 1d &lt; $10k)</div>
+                    </div>
+                    <span class="score-pill pill-med mono">56/100 MED</span>
+                </div>
+                <div class="sim-row">
+                    <div>
+                        <div class="sim-title">Benford Leading-Digit Conformity</div>
+                        <div class="sim-sub">MAD 0.0114 • Acceptable Conformity</div>
+                    </div>
+                    <span class="score-pill pill-low mono">PASS</span>
+                </div>
+                <div class="sim-cite">
+                    <strong>GROQ CITATION RAG • OPENAI/GPT-OSS-120B</strong>
+                    "Row 23 triggered a 48.39% ML score because Gusto Payroll already posted $22,840.00 on 2026-11-03..."
+                    <span class="mono" style="color:var(--cyan);display:block;margin-top:0.25rem;">[test_audit_ledger.csv — Row 23]</span>
+                </div>
+            </aside>
+        </section>
+
+        <section class="pipeline" aria-label="Audit Pipeline">
+            <div class="pipe-step">
+                <div class="pipe-num mono">01 // INGEST</div>
+                <h4>Unified Multi-Format</h4>
+                <p>CSV/XLSX Pandas normalization &amp; automatic PDF boilerplate stripping + chunking.</p>
+            </div>
+            <div class="pipe-step">
+                <div class="pipe-num mono">02 // SCORE 4.2</div>
+                <h4>ML + 5 Forensic Layers</h4>
+                <p>0–100 risk scoring, split payments, duplicate refs, Benford MAD &amp; timing anomalies.</p>
+            </div>
+            <div class="pipe-step">
+                <div class="pipe-num mono">03 // COPILOT</div>
+                <h4>Grounded Groq RAG</h4>
+                <p>Strict TPM-budgeted retrieval across all PDFs &amp; ledgers with row-exact math.</p>
+            </div>
+            <div class="pipe-step">
+                <div class="pipe-num mono">04 // SIGN-OFF</div>
+                <h4>Reconcile &amp; Export</h4>
+                <p>Bank-to-ledger matching, human review log, &amp; one-click Executive Audit Packs.</p>
+            </div>
+        </section>
+
+        <section id="capabilities">
+            <div class="section-title-row">
+                <div>
+                    <h2>Built for Continuous Audit Readiness</h2>
+                    <p>Every anomaly score, heuristic rule, and LLM citation is verifiable down to the exact row.</p>
+                </div>
+            </div>
+
+            <div class="grid">
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">01</div>
+                    <h3>Multi-Format Ingestion &amp; Normalization</h3>
+                    <p>Ingest CSV/XLSX ledgers, bank statements, and PDFs up to 128 MB with standardized dates, currency cleanup, and AI Chart of Accounts classification.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">02</div>
+                    <h3>Custom ML Risk Engine (0–100)</h3>
+                    <p>Evaluates every row via isotonic-calibrated models and assigns Low, Medium, or High tiers with duplicate invoice &amp; split-payment structuring detection.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">03</div>
+                    <h3>Benford's Law &amp; Timing Forensics</h3>
+                    <p>Spots first-digit deviations, 3x vendor baseline outliers, weekend or late-night postings, and round-dollar manual journal entries automatically.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">04</div>
+                    <h3>Groq RAG Audit Assistant</h3>
+                    <p>Ask natural-language questions or compare specific rows across uploaded PDFs and ledgers under strict 8,000 TPM budget control with inline citations.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">05</div>
+                    <h3>Automated Bank Reconciliation</h3>
+                    <p>Cross-check bank statements against internal ledgers or multi-sheet workbooks to isolate unmatched withdrawals, deposits, and net variances.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">06</div>
+                    <h3>Human Review Trail &amp; Audit Packs</h3>
+                    <p>Track a live 0–100 Audit Readiness Score, record timestamped reviewer decisions, and export printable Executive PDF or structured CSV audit reports.</p>
+                </article>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        document.querySelectorAll(".spotlight-card").forEach((card) => {
+            card.addEventListener("mousemove", (e) => {
+                const rect = card.getBoundingClientRect();
+                card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+                card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+            });
+        });
+    </script>
+</body>
+</html>

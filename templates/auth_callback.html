@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Completing Sign-In — AuditAI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            background: #06080d;
+            color: #f4f7fb;
+            font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            margin: 0;
+            padding: 1.5rem;
+        }
+        .card {
+            width: 100%;
+            max-width: 440px;
+            background: #0c1018;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 1.85rem;
+            text-align: center;
+            box-shadow: 0 24px 60px -22px rgba(0, 0, 0, 0.85);
+        }
+        .spinner {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 3px solid rgba(56, 189, 248, 0.2);
+            border-top-color: #38bdf8;
+            margin: 0 auto 1rem;
+            animation: spin 0.85s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        h1 { font-size: 1.18rem; margin-bottom: 0.45rem; }
+        p { font-size: 0.88rem; color: #9aa6b8; line-height: 1.55; }
+        .err {
+            margin-top: 1rem;
+            padding: 0.75rem;
+            border-radius: 10px;
+            background: rgba(244, 63, 94, 0.12);
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            color: #fecdd3;
+            font-size: 0.84rem;
+            display: none;
+        }
+        .back-btn {
+            display: none;
+            margin-top: 1rem;
+            padding: 0.62rem 1.15rem;
+            border-radius: 9px;
+            background: #38bdf8;
+            color: #05080f;
+            font-weight: 700;
+            font-size: 0.86rem;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div id="spinner" class="spinner" aria-hidden="true"></div>
+        <h1 id="statusTitle">Completing Google Sign-In</h1>
+        <p id="statusDesc">Verifying your Supabase OAuth session and syncing your auditor profile...</p>
+        <div id="errBox" class="err"></div>
+        <a id="retryLink" href="/login" class="back-btn">Return to Sign In</a>
+    </main>
+
+    <script>
+        (async () => {
+            const supabaseUrl = {{ supabase_url | tojson }};
+            const supabaseKey = {{ supabase_key | tojson }};
+            const nextUrl = {{ next_url | tojson }};
+            const spinner = document.getElementById("spinner");
+            const title = document.getElementById("statusTitle");
+            const desc = document.getElementById("statusDesc");
+            const errBox = document.getElementById("errBox");
+            const retryLink = document.getElementById("retryLink");
+
+            function fail(msg) {
+                spinner.style.display = "none";
+                title.textContent = "Authentication Could Not Complete";
+                desc.textContent = "Please return to the sign-in screen and try again.";
+                errBox.textContent = msg;
+                errBox.style.display = "block";
+                retryLink.style.display = "inline-block";
+            }
+
+            if (!supabaseUrl || !supabaseKey || !window.supabase?.createClient) {
+                fail("Supabase client configuration is missing.");
+                return;
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            const urlErr = params.get("error_description") || params.get("error");
+            if (urlErr) {
+                fail(urlErr);
+                return;
+            }
+
+            try {
+                const sbClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+                const code = params.get("code");
+                if (code) {
+                    const { error } = await sbClient.auth.exchangeCodeForSession(code);
+                    if (error) {
+                        fail(error.message);
+                        return;
+                    }
+                }
+
+                let accessToken = null;
+                const { data: sessionData, error: sessionErr } = await sbClient.auth.getSession();
+                if (sessionErr) {
+                    fail(sessionErr.message);
+                    return;
+                }
+                accessToken = sessionData?.session?.access_token || null;
+
+                if (!accessToken && window.location.hash) {
+                    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+                    accessToken = hashParams.get("access_token");
+                }
+
+                if (!accessToken) {
+                    fail("No active OAuth session token returned from Google/Supabase. Check that this /auth/callback URL is allowed in Supabase URL Configuration.");
+                    return;
+                }
+
+                const resp = await fetch("/api/auth/session", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ access_token: accessToken, next: nextUrl }),
+                });
+                const payload = await resp.json();
+                if (!resp.ok || !payload.authenticated) {
+                    fail(payload.error || "Failed to establish dashboard session.");
+                    return;
+                }
+
+                window.location.replace(payload.redirect || nextUrl || "/dashboard");
+            } catch (err) {
+                fail(err.message || "Unexpected callback error.");
+            }
+        })();
+    </script>
+</body>
+</html>

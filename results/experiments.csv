@@ -1,0 +1,56 @@
+timestamp_utc,dataset,stage,model,split,pr_auc,precision,recall,f1,threshold,seed,notes
+2026-12-04T04:32:22Z,banksim,step3_baseline,LogisticRegression(balanced),validation,0.870380,0.415375,0.968056,0.581318,0.5000,42,15 past-only features; time split step<=107 / 108..143
+2026-12-04T04:37:04Z,banksim,step4_compare,CatBoost,validation,0.939850,0.572133,0.966667,0.718823,0.5000,42,15 past-only features; early_stop best_iter=517
+2026-12-04T04:37:04Z,banksim,step4_compare,XGBoost,validation,0.932739,0.659543,0.943056,0.776222,0.5000,42,15 past-only features; early_stop best_iter=405
+2026-12-04T04:37:04Z,banksim,step4_compare,LightGBM,validation,0.932393,0.540078,0.963889,0.692269,0.5000,42,15 past-only features; early_stop best_iter=151
+2026-12-04T04:37:04Z,banksim,step4_compare,RandomForest,validation,0.912363,0.762441,0.893750,0.822890,0.5000,42,"15 past-only features; n_estimators=300, max_depth=16"
+2026-12-04T04:43:29Z,banksim,step5_optuna_50,XGBoost(Optuna-50),validation,0.939322,0.634965,0.945833,0.759833,0.5000,42,"17 features (['merch_dispersion']); best_iter=288; params={'learning_rate': 0.029170002251233163, 'max_depth': 9, 'min_child_weight': 9.161341427048425, 'subsample': 0.9900718864301997, 'colsample_bytree': 0.6739297161567058, 'reg_alpha': 0.0016546918887902738, 'reg_lambda': 0.1845667263559604}"
+2026-12-04T04:58:07Z,banksim,step5_optuna_50,CatBoost(Optuna-50),validation,0.942696,0.604194,0.960417,0.741754,0.5000,42,"17 features (['merch_dispersion']); best_iter=425; params={'learning_rate': 0.055239056711616816, 'depth': 8, 'l2_leaf_reg': 10.184337793758393, 'random_strength': 2.0002420319911898, 'subsample': 0.7041159513461752}"
+2026-12-04T05:14:30Z,banksim,step7_final_val,CatBoost+Isotonic,validation,0.938723,0.932700,0.818056,0.871624,0.4737,42,17 features; calibrated on validation
+2026-12-04T05:14:30Z,banksim,step7_final_test,CatBoost+Isotonic,test,0.932433,0.931285,0.800000,0.860665,0.4737,42,17 features; evaluated test once
+2026-12-04T05:15:00Z,iforest,step8_iforest_val,IsolationForest+Isotonic,validation,0.695110,0.742906,0.600000,0.663849,0.3559,42,"unlabeled fit on BankSim train; cfg={'n_estimators': 150, 'max_samples': 1024, 'contamination': 0.015, 'max_features': 0.8}"
+2026-12-04T05:15:00Z,iforest,step8_iforest_test,IsolationForest+Isotonic,test,0.680990,0.730735,0.572917,0.642273,0.3559,42,"unlabeled fit on BankSim train; evaluated test once; cfg={'n_estimators': 150, 'max_samples': 1024, 'contamination': 0.015, 'max_features': 0.8}"
+2026-12-04T05:21:55Z,paysim,step3_baseline,LogisticRegression(balanced),validation,0.007591,0.003453,0.837662,0.006878,0.5000,42,14 past-only features; dropped isFlaggedFraud & 4 balances
+2026-12-04T05:23:04Z,paysim,step4_compare,XGBoost,validation,0.394745,0.013891,0.864935,0.027342,0.5000,42,15 base features
+2026-12-04T05:23:04Z,paysim,step4_compare,LightGBM,validation,0.348275,0.014334,0.867532,0.028203,0.5000,42,15 base features
+2026-12-04T05:23:04Z,paysim,step4_compare,CatBoost,validation,0.320156,0.015232,0.859740,0.029934,0.5000,42,15 base features
+2026-12-04T05:23:04Z,paysim,step4_compare,RandomForest,validation,0.062744,0.038984,0.703896,0.073877,0.5000,42,15 base features
+2026-12-04T06:39:59Z,paysim,step5_optuna_50,LightGBM(Optuna-50),validation,0.427322,0.018079,0.842857,0.035399,0.5000,42,"params={'learning_rate': 0.038660175395376646, 'num_leaves': 69, 'max_depth': 7, 'min_child_samples': 142, 'subsample': 0.8788050496580204, 'colsample_bytree': 0.9235539746761632, 'reg_lambda': 16.70978248306702}"
+2026-12-04T06:42:03Z,paysim,step7_final_val,LightGBM+Isotonic,validation,0.419397,0.742857,0.405195,0.524370,0.3333,42,calibrated on validation
+2026-12-04T06:42:03Z,paysim,step7_final_test,LightGBM+Isotonic,test,0.460413,0.570929,0.422353,0.485529,0.3333,42,evaluated test once
+2026-12-04T06:42:12Z,uci_audit,step3_baseline,LogisticRegression(balanced),cv5_train,0.974095,0.931624,0.893443,0.912134,0.5000,42,10 raw features; Audit_Risk dropped
+2026-12-04T06:42:12Z,uci_audit,step4_compare,XGBoost,cv5_train,0.995695,0.979079,0.959016,0.968944,0.5000,42,10 raw leak-free features
+2026-12-04T06:42:13Z,uci_audit,step4_compare,LightGBM,cv5_train,0.996523,0.979339,0.971311,0.975309,0.5000,42,10 raw leak-free features
+2026-12-04T06:42:13Z,uci_audit,step4_compare,CatBoost,cv5_train,0.997377,0.991525,0.959016,0.975000,0.5000,42,10 raw leak-free features
+2026-12-04T06:42:14Z,uci_audit,step4_compare,RandomForest,cv5_train,0.994506,0.955102,0.959016,0.957055,0.5000,42,10 raw leak-free features
+2026-12-04T06:42:42Z,uci_audit,step5_optuna_30,CatBoost(Optuna-30),cv5_train,0.998471,0.995833,0.979508,0.987603,0.5000,42,"params={'iterations': 280, 'depth': 5, 'learning_rate': 0.020369342441701837, 'l2_leaf_reg': 5.1752619759922815}"
+2026-12-04T06:42:53Z,uci_audit,step7_final_val,CatBoost+Isotonic,cv5_oof,0.998411,0.995868,0.987705,0.991770,0.9545,42,calibrated on 5-fold OOF
+2026-12-04T06:42:53Z,uci_audit,step7_final_test,CatBoost+Isotonic,test,0.997457,0.983607,0.983607,0.983607,0.9545,42,evaluated held-out 20% stratified test once
+2026-12-04T06:43:40Z,ieee_cis,step3_baseline,LogisticRegression(balanced),validation,0.230603,0.088065,0.849924,0.159594,0.5000,42,180 base features; dropped TransactionID
+2026-12-04T06:44:42Z,ieee_cis,step4_compare,LightGBM,validation,0.579038,0.260391,0.769031,0.389050,0.5000,42,180 base features
+2026-12-04T06:44:42Z,ieee_cis,step4_compare,XGBoost,validation,0.576048,0.282448,0.736717,0.408342,0.5000,42,180 base features
+2026-12-04T06:44:42Z,ieee_cis,step4_compare,CatBoost,validation,0.561362,0.243853,0.763609,0.369659,0.5000,42,180 base features
+2026-12-04T06:44:42Z,ieee_cis,step4_compare,RandomForest,validation,0.525078,0.398621,0.576881,0.471464,0.5000,42,180 base features
+2026-12-04T07:06:15Z,ieee_cis,step5_optuna_50,XGBoost(Optuna-50),validation,0.598186,0.674366,0.512904,0.582656,0.5000,42,"params={'learning_rate': 0.08235623597742994, 'max_depth': 9, 'min_child_weight': 3.4293084175764452, 'subsample': 0.8866089529196273, 'colsample_bytree': 0.5310868735098621, 'reg_lambda': 17.39432449319961}"
+2026-12-04T07:08:24Z,ieee_cis,step7_final_val,XGBoost+Isotonic,validation,0.595541,0.664454,0.520928,0.584002,0.2993,42,calibrated on validation
+2026-12-04T07:08:24Z,ieee_cis,step7_final_test,XGBoost+Isotonic,test,0.474382,0.594288,0.424951,0.495552,0.2993,42,evaluated test once
+2026-12-08T04:13:25Z,coa_categorizer,step3_baseline,LogisticRegression(TF-IDF),validation,0.986581,0.939180,0.933750,0.934404,0.5000,42,10 Chart of Accounts classes; synthetic SMB ledger
+2026-12-08T04:13:25Z,coa_categorizer,step4_compare,LogisticRegression,validation,0.988506,0.943564,0.940000,0.940168,0.5000,42,10 CoA classes; TF-IDF + numeric polarity
+2026-12-08T04:13:25Z,coa_categorizer,step4_compare,SGDLogLoss,validation,0.988526,0.955880,0.952500,0.952953,0.5000,42,10 CoA classes; TF-IDF + numeric polarity
+2026-12-08T04:13:25Z,coa_categorizer,step4_compare,RandomForest,validation,0.937587,0.878565,0.846250,0.849674,0.5000,42,10 CoA classes; TF-IDF + numeric polarity
+2026-12-08T04:13:26Z,coa_categorizer,step4_compare,LightGBM,validation,0.792621,0.686392,0.672500,0.647438,0.5000,42,10 CoA classes; TF-IDF + numeric polarity
+2026-12-08T04:13:28Z,coa_categorizer,step5_tuned,SGDLogLoss(tuned),validation,0.989653,0.957321,0.953750,0.954098,0.5000,42,"{""model"": ""SGDLogLoss"", ""ngram_range"": [1, 2], ""max_features"": 2000, ""alpha"": 0.0002}"
+2026-12-08T04:13:28Z,coa_categorizer,step7_final_val,SGDLogLoss+Isotonic,validation,0.989653,0.957321,0.953750,0.954098,0.5714,42,calibrated top-1 confidence on validation
+2026-12-08T04:13:28Z,coa_categorizer,step7_final_test,SGDLogLoss+Isotonic,test,0.985931,0.945588,0.943750,0.943428,0.5714,42,evaluated test once; 98.38% high-confidence
+2026-12-08T04:22:58Z,company_ledger_us,step8_iforest_val,IsolationForest+Isotonic,validation,0.898986,0.744526,1.000000,0.853556,0.4839,42,"unlabeled fit on US SME Double-Entry General Ledger; cfg={'n_estimators': 250, 'max_samples': 2048, 'contamination': 0.015, 'max_features': 1.0}"
+2026-12-08T04:22:58Z,company_ledger_us,step8_iforest_test,IsolationForest+Isotonic,test,0.907230,0.748148,1.000000,0.855932,0.4839,42,"evaluated test once; cfg={'n_estimators': 250, 'max_samples': 2048, 'contamination': 0.015, 'max_features': 1.0}"
+2026-12-08T04:23:00Z,company_ledger_uk,step8_iforest_val,IsolationForest+Isotonic,validation,0.757768,0.690000,0.907895,0.784091,0.4000,42,"unlabeled fit on UK SME Double-Entry General Ledger; cfg={'n_estimators': 250, 'max_samples': 2048, 'contamination': 0.015, 'max_features': 1.0}"
+2026-12-08T04:23:00Z,company_ledger_uk,step8_iforest_test,IsolationForest+Isotonic,test,0.772416,0.724490,0.922078,0.811429,0.4000,42,"evaluated test once; cfg={'n_estimators': 250, 'max_samples': 2048, 'contamination': 0.015, 'max_features': 1.0}"
+2026-12-08T04:26:41Z,delaware_coa,step3_baseline,LogisticRegression(TF-IDF),validation,0.775739,0.724648,0.673588,0.690275,0.5000,42,6 CoA buckets; check_date time split
+2026-12-08T04:26:43Z,delaware_coa,step4_compare,LogisticRegression,validation,0.788139,0.733060,0.685018,0.699995,0.5000,42,real vendor disbursements
+2026-12-08T04:26:43Z,delaware_coa,step4_compare,SGDLogLoss,validation,0.744994,0.674393,0.657087,0.658280,0.5000,42,real vendor disbursements
+2026-12-08T04:26:44Z,delaware_coa,step4_compare,RandomForest,validation,0.657885,0.647429,0.601533,0.603921,0.5000,42,real vendor disbursements
+2026-12-08T04:26:49Z,delaware_coa,step4_compare,LightGBM,validation,0.756705,0.724470,0.685390,0.699228,0.5000,42,real vendor disbursements
+2026-12-08T04:27:39Z,delaware_coa,step5_tuned,LogisticRegression(tuned),validation,0.799385,0.727580,0.684572,0.697009,0.5000,42,"{""model"": ""LogisticRegression"", ""ngram_range"": [1, 2], ""max_features"": 5000, ""C"": 5.0}"
+2026-12-08T04:27:40Z,delaware_coa,step7_final_val,LogisticRegression+Isotonic,validation,0.799385,0.727580,0.684572,0.697009,0.4952,42,calibrated top-1 confidence on validation
+2026-12-08T04:27:40Z,delaware_coa,step7_final_test,LogisticRegression+Isotonic,test,0.746673,0.706449,0.665759,0.668574,0.4952,42,evaluated test once; 93.94% >= conf threshold

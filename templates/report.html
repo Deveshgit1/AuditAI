@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Audit Report — {{ doc.filename }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+            color: #0f172a;
+            background: #ffffff;
+            margin: 2rem auto;
+            max-width: 980px;
+            padding: 0 1.5rem 2.5rem;
+            line-height: 1.55;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+            gap: 1rem;
+        }
+        h1 { font-size: 1.55rem; margin: 0 0 0.25rem; letter-spacing: -0.02em; }
+        h2 {
+            font-size: 1.05rem;
+            margin: 1.65rem 0 0.65rem;
+            border-bottom: 1px solid #cbd5e1;
+            padding-bottom: 0.3rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #1e293b;
+        }
+        .muted { color: #475569; font-size: 0.88rem; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+        .print-btn {
+            background: #0f172a;
+            color: #fff;
+            border: 1px solid #0f172a;
+            padding: 0.55rem 1.05rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        .print-btn:hover { background: #1e293b; }
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
+        .kpi-box { border: 1px solid #cbd5e1; border-radius: 10px; padding: 0.8rem 0.9rem; background: #f8fafc; }
+        .kpi-box span { display: block; font-size: 0.72rem; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+        .kpi-box strong { font-size: 1.12rem; display: block; margin-top: 0.2rem; }
+        .forensic-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6rem; margin: 0.75rem 0 1rem; }
+        .forensic-cell { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.55rem 0.65rem; background: #f8fafc; }
+        .forensic-cell span { display: block; font-size: 0.7rem; color: #64748b; text-transform: uppercase; font-weight: 600; }
+        .forensic-cell strong { font-size: 1rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.84rem; }
+        th, td { border: 1px solid #cbd5e1; padding: 0.45rem 0.6rem; text-align: left; vertical-align: top; }
+        th { background: #f1f5f9; font-weight: 700; color: #334155; }
+        .badge { display: inline-block; padding: 0.14rem 0.5rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+        .badge-High { background: #fee2e2; color: #991b1b; }
+        .badge-Medium { background: #fef3c7; color: #92400e; }
+        .badge-Low { background: #d1fae5; color: #065f46; }
+        pre { white-space: pre-wrap; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.9rem; font-family: inherit; font-size: 0.88rem; }
+        @media print { .no-print { display: none; } body { margin: 0.4rem; } }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>Executive Audit Pack — {{ doc.filename }}</h1>
+            <div class="muted">
+                Format: {{ doc.file_format or 'PDF' }} • Classification: {{ doc.doc_type }} •
+                Uploaded: <span class="mono">{{ doc.uploaded_at }}</span> • Generated: <span class="mono">{{ generated_at }}</span>
+            </div>
+        </div>
+        <button class="print-btn no-print" onclick="window.print()">Print / Save as PDF</button>
+    </header>
+
+    <section class="kpi-row">
+        <div class="kpi-box">
+            <span>Audit Readiness Score</span>
+            <strong class="mono">{{ readiness_score if readiness_score is defined else (100 - doc.risk_score) }} / 100</strong>
+        </div>
+        <div class="kpi-box">
+            <span>Audit Risk Score</span>
+            <strong class="mono">{{ doc.risk_score }} / 100 ({{ doc.risk_level }})</strong>
+        </div>
+        <div class="kpi-box">
+            <span>Detected Monetary Value</span>
+            <strong class="mono">${{ "%.2f"|format(doc.signals.total_amount or 0) }}</strong>
+        </div>
+        <div class="kpi-box">
+            <span>Review Status</span>
+            <strong>{{ doc.review_status }}</strong>
+        </div>
+    </section>
+
+    {% if ml and ml.status == 'completed' %}
+    <h2>Custom ML Anomaly &amp; Forensic Risk Engine</h2>
+    <p class="muted">
+        Model: <strong>{{ ml.model_used }}</strong> • Scored Rows: <span class="mono">{{ ml.total_scored_rows }}</span> •
+        Flagged: <span class="mono">{{ ml.flagged_rows_count }} ({{ ml.flagged_rate_pct }}%)</span> • Threshold: <span class="mono">{{ ml.threshold }}</span>
+        {% if ml.risk_tier_counts %}
+        • Tiers: <span class="badge badge-High">High {{ ml.risk_tier_counts.High }}</span>
+        <span class="badge badge-Medium">Medium {{ ml.risk_tier_counts.Medium }}</span>
+        <span class="badge badge-Low">Low {{ ml.risk_tier_counts.Low }}</span>
+        {% endif %}
+    </p>
+    <p class="muted">{{ ml.notes }}</p>
+    {% if ml.forensic_checks %}
+    <div class="forensic-grid">
+        <div class="forensic-cell"><span>Duplicate Inv/Pay</span><strong class="mono">{{ ml.forensic_checks.duplicate_invoices_or_payments or 0 }}</strong></div>
+        <div class="forensic-cell"><span>Split Payments</span><strong class="mono">{{ ml.forensic_checks.split_payments or 0 }}</strong></div>
+        <div class="forensic-cell"><span>Vendor Outliers</span><strong class="mono">{{ ml.forensic_checks.statistical_outliers or 0 }}</strong></div>
+        <div class="forensic-cell"><span>Off-Hours / Wknd</span><strong class="mono">{{ ml.forensic_checks.timing_anomalies or 0 }}</strong></div>
+        <div class="forensic-cell"><span>Round / Manual</span><strong class="mono">{{ ml.forensic_checks.round_manual_entries or 0 }}</strong></div>
+    </div>
+    {% endif %}
+    {% if ml.top_flagged_rows %}
+    <table>
+        <thead>
+            <tr>
+                <th>Row #</th>
+                <th>Entity</th>
+                <th>Counterparty</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Score (0-100)</th>
+                <th>Tier</th>
+                <th>ML Prob</th>
+                <th>Explainable Reasons</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in ml.top_flagged_rows %}
+            <tr>
+                <td class="mono">{{ row.row_number }}</td>
+                <td>{{ row.entity }}</td>
+                <td>{{ row.counterparty }}</td>
+                <td>{{ row.category }}</td>
+                <td class="mono">${{ "%.2f"|format(row.amount) }}</td>
+                <td class="mono"><strong>{{ row.risk_score_100 if row.risk_score_100 is defined else (row.risk_score_pct|int) }}</strong></td>
+                <td><span class="badge badge-{{ row.risk_tier or ('High' if row.flagged else 'Low') }}">{{ row.risk_tier or ('High' if row.flagged else 'Low') }}</span></td>
+                <td class="mono">{{ row.risk_score_pct }}%</td>
+                <td>{{ row.reasons|join("; ") }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+    {% endif %}
+
+    {% if benford and benford.status == 'completed' %}
+    <h2>Benford's Law First-Digit Conformity</h2>
+    <p class="muted">
+        Sample Size: <span class="mono">{{ benford.sample_size }}</span> • Conformity: <strong>{{ benford.conformity }}</strong> •
+        MAD: <span class="mono">{{ benford.mad }}</span> • Chi-Square: <span class="mono">{{ benford.chi_square }}</span>
+    </p>
+    <table>
+        <thead>
+            <tr>
+                <th>Leading Digit</th>
+                {% for d in benford.digits %}<th class="mono">{{ d.digit }}</th>{% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Observed %</td>
+                {% for d in benford.digits %}<td class="mono">{{ d.observed_pct }}%</td>{% endfor %}
+            </tr>
+            <tr>
+                <td>Expected %</td>
+                {% for d in benford.digits %}<td class="mono">{{ d.expected_pct }}%</td>{% endfor %}
+            </tr>
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% if coa and coa.status == 'completed' and coa.category_breakdown %}
+    <h2>AI Chart of Accounts Categorization &amp; Expense Summary Chart</h2>
+    <p class="muted">{{ coa.notes }} (Review needed: {{ coa.low_confidence_rows }})</p>
+    {% set max_cat_amt = (coa.category_breakdown | map(attribute='total_amount') | max) or 1 %}
+    <div style="margin: 0.6rem 0 0.9rem; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.9rem; background: #f8fafc;">
+        {% for item in coa.category_breakdown[:8] %}
+        {% set bar_pct = ((item.total_amount / max_cat_amt) * 100) if max_cat_amt > 0 else 0 %}
+        <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.35rem; font-size:0.8rem;">
+            <span style="width:170px; font-weight:600; color:#334155;">{{ item.category }}</span>
+            <div style="flex:1; height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+                <div style="width:{{ '%.1f'|format(bar_pct) }}%; height:100%; background:#0284c7;"></div>
+            </div>
+            <span class="mono" style="width:110px; text-align:right;">${{ "%.2f"|format(item.total_amount) }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th>Entries</th>
+                <th>Total Value</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in coa.category_breakdown %}
+            <tr>
+                <td><strong>{{ item.category }}</strong></td>
+                <td class="mono">{{ item.count }}</td>
+                <td class="mono">${{ "%.2f"|format(item.total_amount) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% if recon %}
+    <h2>Reconciliation Gaps &amp; Missing Receipts</h2>
+    <p class="muted">
+        Sources: <strong>{{ recon.bank_source }}</strong> vs <strong>{{ recon.ledger_source }}</strong> •
+        Match Rate: <strong class="mono">{{ recon.match_rate_pct }}%</strong> •
+        Unmatched Bank: <strong class="mono">{{ recon.unmatched_bank_count }}</strong> •
+        Unmatched Ledger: <strong class="mono">{{ recon.unmatched_ledger_count }}</strong> •
+        Missing Receipts: <strong class="mono">{{ recon.missing_receipts_count or 0 }}</strong> •
+        Net Variance: <strong class="mono">${{ "%.2f"|format(recon.net_variance or 0) }}</strong>
+    </p>
+    {% if recon.unmatched_bank or recon.missing_receipts %}
+    <table>
+        <thead>
+            <tr>
+                <th>Gap Type</th>
+                <th>Row #</th>
+                <th>Date</th>
+                <th>Party / Reference</th>
+                <th>Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ub in (recon.unmatched_bank or [])[:10] %}
+            <tr>
+                <td><span class="badge badge-High">Unmatched Bank</span></td>
+                <td class="mono">{{ ub.row_number }}</td>
+                <td class="mono">{{ ub.date or "—" }}</td>
+                <td>{{ ub.party or ub.reference or "—" }}</td>
+                <td class="mono">${{ "%.2f"|format(ub.amount) }}</td>
+            </tr>
+            {% endfor %}
+            {% for mr in (recon.missing_receipts or [])[:10] %}
+            <tr>
+                <td><span class="badge badge-Medium">Missing Receipt</span></td>
+                <td class="mono">{{ mr.row_number }}</td>
+                <td class="mono">{{ mr.date or "—" }}</td>
+                <td>{{ mr.party }} ({{ mr.reason }})</td>
+                <td class="mono">${{ "%.2f"|format(mr.amount) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+    {% endif %}
+
+    <h2>Forensic &amp; Heuristic Audit Flags</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Severity</th>
+                <th>Finding</th>
+                <th>Detail</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for flag in doc.flags %}
+            <tr>
+                <td><span class="badge badge-{{ flag.severity }}">{{ flag.severity }}</span></td>
+                <td><strong>{{ flag.title }}</strong></td>
+                <td>{{ flag.detail }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if doc.ai_analysis and doc.ai_analysis.summary %}
+    <h2>Groq AI Executive Audit Summary ({{ doc.ai_analysis.model }})</h2>
+    <pre>{{ doc.ai_analysis.summary }}</pre>
+    {% endif %}
+
+    <h2>Reviewer Sign-Off &amp; Audit Trail</h2>
+    <p><strong>Current Decision:</strong> {{ doc.review_status }} — {{ doc.reviewer_notes or "No reviewer notes added." }}</p>
+    {% if doc.item_reviews %}
+    <table>
+        <thead>
+            <tr>
+                <th>Flagged Line / Item</th>
+                <th>Human Decision</th>
+                <th>Reviewer</th>
+                <th>Timestamp</th>
+                <th>Notes</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for key, rev in doc.item_reviews.items() %}
+            <tr>
+                <td>{{ rev.label or key }}</td>
+                <td><strong>{{ rev.status }}</strong></td>
+                <td>{{ rev.reviewer or "Auditor" }}</td>
+                <td class="mono">{{ rev.reviewed_at }}</td>
+                <td>{{ rev.notes or "—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+    <ul>
+        {% for item in doc.audit_trail %}
+        <li><strong>{{ item.action }}</strong> (<span class="mono">{{ item.timestamp }}</span>): {{ item.detail }}</li>
+        {% endfor %}
+    </ul>
+</body>
+</html>

@@ -1,0 +1,45 @@
+{
+  "features": [
+    "amount",
+    "log_amount",
+    "age_num",
+    "step_hour",
+    "cust_past_tx_count",
+    "cust_past_mean_amount",
+    "cust_amount_to_past_mean",
+    "cust_steps_since_last",
+    "merch_past_tx_count",
+    "merch_past_mean_amount",
+    "merch_amount_to_past_mean",
+    "cust_merch_past_tx_count",
+    "is_new_merchant_for_cust",
+    "gender",
+    "category",
+    "merch_past_std_amount",
+    "merch_amount_zscore"
+  ],
+  "kept_groups": [
+    "merch_dispersion"
+  ],
+  "winner": "CatBoost",
+  "xgb_best_params": {
+    "learning_rate": 0.029170002251233163,
+    "max_depth": 9,
+    "min_child_weight": 9.161341427048425,
+    "subsample": 0.9900718864301997,
+    "colsample_bytree": 0.6739297161567058,
+    "reg_alpha": 0.0016546918887902738,
+    "reg_lambda": 0.1845667263559604,
+    "best_iter": 288,
+    "val_pr_auc": 0.9393222819758626
+  },
+  "cb_best_params": {
+    "learning_rate": 0.055239056711616816,
+    "depth": 8,
+    "l2_leaf_reg": 10.184337793758393,
+    "random_strength": 2.0002420319911898,
+    "subsample": 0.7041159513461752,
+    "best_iter": 425,
+    "val_pr_auc": 0.9426955462775216
+  }
+}

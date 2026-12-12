@@ -1,0 +1,13 @@
+Goal: fraud and audit risk models for the platform in the PRD.
+- Train a separate model per dataset. Never merge datasets.
+- Never use leakage columns: UCI Audit_Risk; PaySim isFlaggedFraud and the four balance columns.
+- Check every dataset for other leakage and report it.
+- Features may use past rows only.
+- Split by time where a time column exists, otherwise stratified.
+- Select and tune on validation only. Evaluate test once, at the end.
+- Metrics: PR-AUC, precision, recall, F1. Not accuracy.
+- Fixed random seed. Log every experiment to results/experiments.csv.
+- Save each model as models/<dataset>.joblib: a dict with keys model, calibrator, threshold, features. The calibrator is an IsotonicRegression applied to predicted probabilities.
+- Write results/model_card_<dataset>.md for each model.
+- Never modify files in data/. Never invent results.
+- Stop after each stage and wait for my approval.

@@ -1,0 +1,10 @@
+step,customer,age,gender,zipcodeOri,merchant,zipMerchant,category,amount,scenario
+0,C_TEST_01,3,F,28007,M1823072687,28007,es_transportation,25.0,history
+1,C_TEST_01,3,F,28007,M1823072687,28007,es_food,32.5,history
+2,C_TEST_01,3,F,28007,M1823072687,28007,es_transportation,22.0,history
+3,C_TEST_01,3,F,28007,M1823072687,28007,es_food,30.0,history
+4,C_TEST_01,3,F,28007,M1823072687,28007,es_transportation,27.5,history
+5,C_TEST_01,3,F,28007,M1823072687,28007,es_food,28.5,1_normal
+6,C_TEST_01,3,F,28007,M1823072687,28007,es_food,2450.0,2_very_large_amount
+7,C_TEST_01,3,F,28007,M9999999999,28007,es_fashion,185.0,3_new_merchant
+8,C_TEST_01,3,F,28007,M8888888888,28007,es_leisure,420.0,4_unusual_category

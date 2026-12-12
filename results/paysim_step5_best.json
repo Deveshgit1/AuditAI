@@ -1,0 +1,33 @@
+{
+  "winner_name": "LightGBM",
+  "winner_params": {
+    "learning_rate": 0.038660175395376646,
+    "num_leaves": 69,
+    "max_depth": 7,
+    "min_child_samples": 142,
+    "subsample": 0.8788050496580204,
+    "colsample_bytree": 0.9235539746761632,
+    "reg_lambda": 16.70978248306702
+  },
+  "features": [
+    "amount",
+    "log_amount",
+    "step_hour",
+    "step_day",
+    "is_transfer_or_cashout",
+    "dest_is_merchant",
+    "orig_past_tx_count",
+    "orig_past_mean_amount",
+    "orig_amount_to_past_mean",
+    "orig_steps_since_last",
+    "dest_past_tx_count",
+    "dest_past_mean_amount",
+    "dest_amount_to_past_mean",
+    "dest_steps_since_last",
+    "type",
+    "orig_past_max_amount",
+    "dest_past_max_amount",
+    "dest_amount_to_past_max",
+    "orig_dest_past_tx_count"
+  ]
+}

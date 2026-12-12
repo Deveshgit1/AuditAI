@@ -1,0 +1,29 @@
+Date,Reference,Vendor,Department,Debit,Credit,Payment_Method,Category,Notes
+11/01/2026,INV-4001,Brookfield Commercial Properties,Facilities,"$6,450.00",0.00,ACH,,Monthly commercial office lease
+2026-11-02,INV-4002,ConEdison Electric Power,Operations,418.75,0.00,ACH,N/A,Monthly electric utility bill
+"Nov 02, 2026",DEP-9001,Stripe Merchant Settlement,Revenue,0.00,"$18,420.50",Wire,,Customer SaaS subscription payout
+2026-11-03,INV-4003,Gusto Payroll Services,HR,"$22,840.00",0.00,ACH,,Biweekly salaried payroll run
+2026-11-04,INV-4004,Staples Business Advantage,Operations,USD 189.40,0.00,Corporate Card,--,Printer paper and toner cartridges
+2026-11-04,INV-4005,Amazon Web Services,Engineering,"$3,140.25",0.00,ACH,Software & Cloud,Production cloud compute cluster
+11/05/2026,INV-4006,CloudHost Inc,Engineering,"$4,890.00",0.00,ACH,Uncategorized,Compute cluster expansion tranche A
+11/05/2026,INV-4007,CloudHost Inc,Engineering,"$4,930.00",0.00,ACH,,Compliance firewall cluster tranche B
+2026-11-06,PO-7741,Apex Advisory LLC,Finance,"$14,500.00",0.00,Wire,,Annual SOX compliance retainer
+2026-11-06,PO-7741,Apex Advisory LLC,Finance,"$14,500.00",0.00,Wire,,Annual SOX compliance retainer
+2026-11-07,INV-4008,Delta Air Lines,Sales,742.80,0.00,Corporate Card,,Roundtrip airfare executive client summit
+2026-11-08,INV-4009,Internal Revenue Service EFTPS,Finance,"$7,650.00",0.00,ACH,,Quarterly estimated federal tax deposit
+2026-11-09,DEP-9002,Northwind Enterprise Client,Sales,0.00,"$12,750.00",Wire,,Enterprise annual contract payment received
+2026-11-10,INV-4010,AT&T Business Fiber,Operations,$295.00,0.00,ACH,,Office fiber internet service
+2026-11-11,INV-4011,Marriott Hotels,Sales,"$1,185.60",0.00,Corporate Card,,Hotel lodging onsite client audit
+2026-11-11,INV-4012,Chase Commercial Banking,Treasury,45.00,0.00,Direct Debit,,Outgoing international wire transfer fee
+2026-11-12,INV-4013,Uline Shipping Supplies,Warehouse,$364.20,0.00,Corporate Card,,Warehouse shipping boxes and packing tape
+2026-11-12,DEP-9003,Acme Corp Client Retainer,Billing,0.00,5400.00,ACH,,Monthly consulting retainer receipt
+2026-11-13,INV-4014,Wilson Sonsini Legal Counsel,Legal,"$4,250.00",0.00,Wire,,Corporate contract legal review
+2026-11-14,ADJ-9901,Manual Journal Adjustment,Finance,"$25,000.00",0.00,Wire,,Weekend unapproved misc adjustment
+2026-11-15,INV-4015,PG&E Natural Gas,Facilities,158.90,0.00,ACH,,Monthly commercial gas utility charge
+2026-11-16,INV-4016,Datadog Inc,Engineering,"$1,620.00",0.00,Corporate Card,,Cloud observability logs SaaS subscription
+2026-11-17,INV-4017,Gusto Payroll Services,HR,"$22,840.00",0.00,ACH,Payroll,Biweekly salaried payroll run
+2026-11-18,INV-4018,Vanguard Unknown Consulting,Operations,"$38,500.00",0.00,Wire,,Urgent off-cycle advisory transfer
+2026-11-19,DEP-9004,Square Merchant Payout,Revenue,0.00,"$6,890.15",ACH,,Daily merchant card sales settlement
+2026-11-20,INV-4019,Uber Business Trip,Sales,64.50,0.00,Corporate Card,,Airport ground transportation
+2026-11-21,INV-4020,State Department of Revenue,Tax,"$2,910.00",0.00,ACH,,Monthly sales tax remittance filing
+2026-11-22,INV-4021,Office Depot,Admin,92.35,0.00,Corporate Card,,Office stationery restock

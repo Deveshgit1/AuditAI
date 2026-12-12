@@ -1,0 +1,16 @@
+Date,Reference,Counterparty,Description,Debit,Credit,Balance,Payment_Method
+2026-11-01,INV-4001,Brookfield Commercial Properties,ACH Debit Office Lease,6450.00,0.00,143550.00,ACH
+2026-11-03,DEP-9001,Stripe Merchant Settlement,Merchant Payout Credit,0.00,18420.50,161970.50,Wire
+2026-11-03,INV-4002,ConEdison Electric Power,ACH Utility Payment,418.75,0.00,161551.75,ACH
+2026-11-04,INV-4003,Gusto Payroll Services,Payroll ACH Batch Settlement,22840.00,0.00,138711.75,ACH
+2026-11-05,INV-4005,Amazon Web Services,AWS Cloud Billing Debit,3140.25,0.00,135571.50,ACH
+2026-11-08,INV-4008,Delta Air Lines,Corporate Travel Airfare,1825.40,0.00,133746.10,Corporate Card
+2026-11-10,DEP-9002,Northwind Enterprise Client,Incoming Enterprise Wire,0.00,12750.00,146496.10,Wire
+2026-11-11,INV-4010,AT&T Business Fiber,Business Internet ACH,295.00,0.00,146201.10,ACH
+2026-11-14,INV-4014,Wilson Sonsini Legal Counsel,Legal Retainer Wire Out,4250.00,0.00,141951.10,Wire
+2026-11-17,INV-4016,Datadog Inc,SaaS Observability Charge,1620.00,0.00,140331.10,Corporate Card
+2026-11-19,,Unknown Offshore Holdings Ltd,Unmatched Outgoing International Wire,3750.00,0.00,136581.10,Wire
+2026-11-20,DEP-9004,Square Merchant Payout,Daily Card Settlement,0.00,6890.15,143471.25,ACH
+2026-11-21,,Executive Lounge & Flight Upgrade,Unmatched Travel Card Withdrawal,1420.00,0.00,142051.25,Corporate Card
+2026-11-22,INV-4020,State Department of Revenue,Sales Tax ACH Remittance,2910.00,0.00,139141.25,ACH
+2026-11-28,FEE-1128,Chase Commercial Banking,Monthly Treasury Maintenance Fee,65.00,0.00,139076.25,Direct Debit

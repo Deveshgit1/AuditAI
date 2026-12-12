@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ 'Create Account' if mode == 'signup' else 'Sign In' }} — AuditAI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --bg-canvas: #06080d;
+            --bg-surface: #0c1018;
+            --bg-elevated: #111724;
+            --bg-inset: #080b11;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-strong: rgba(255, 255, 255, 0.16);
+            --text-primary: #f4f7fb;
+            --text-secondary: #9aa6b8;
+            --text-muted: #64748b;
+            --cyan: #38bdf8;
+            --indigo: #6366f1;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #f43f5e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body {
+            background: var(--bg-canvas);
+            color: var(--text-primary);
+            font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+        .hidden { display: none !important; }
+
+        /* Ambient Architectural Grid + Aurora Glow */
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 56px 56px;
+            mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 45%, transparent 100%);
+        }
+        .bg-glow {
+            position: fixed;
+            top: -180px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 980px;
+            height: 460px;
+            pointer-events: none;
+            z-index: 0;
+            background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.14), rgba(99, 102, 241, 0.08) 45%, transparent 72%);
+            filter: blur(40px);
+        }
+
+        .page-shell {
+            position: relative;
+            z-index: 1;
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 0 1.5rem 5rem;
+        }
+
+        /* Top Navbar */
+        .navbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1.25rem 0;
+            border-bottom: 1px solid var(--border);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.7rem;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-weight: 800;
+            font-size: 1.15rem;
+            letter-spacing: -0.02em;
+        }
+        .brand-mark {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, var(--cyan), var(--indigo));
+            display: grid;
+            place-items: center;
+            color: #04070c;
+            font-weight: 800;
+            font-size: 0.85rem;
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+        }
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            flex-wrap: wrap;
+        }
+        .nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.32rem 0.75rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+        .pulse-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            animation: pulseRing 2.2s infinite;
+        }
+        @keyframes pulseRing {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+            70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .btn-outline {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.5rem 1rem;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            font-weight: 600;
+            font-size: 0.84rem;
+            text-decoration: none;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .btn-outline:hover {
+            border-color: var(--cyan);
+            background: rgba(56, 189, 248, 0.07);
+        }
+
+        /* Hero Split: Landing Pitch (Left) + Live Auth Card (Right) */
+        .hero-auth {
+            display: grid;
+            grid-template-columns: 1.08fr 0.92fr;
+            gap: 2.5rem;
+            align-items: center;
+            padding: 3rem 0 3.25rem;
+        }
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.32rem 0.8rem;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            color: var(--cyan);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            margin-bottom: 1.05rem;
+        }
+        .hero-auth h1 {
+            font-size: clamp(2rem, 3.8vw, 3.05rem);
+            line-height: 1.1;
+            font-weight: 800;
+            letter-spacing: -0.035em;
+            margin-bottom: 1rem;
+            background: linear-gradient(180deg, #ffffff 30%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .hero-copy {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            max-width: 560px;
+            margin-bottom: 1.45rem;
+        }
+        .hero-links {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-bottom: 1.65rem;
+        }
+        .spec-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.25rem;
+            padding-top: 1.15rem;
+            border-top: 1px solid var(--border);
+        }
+        .spec-item span {
+            display: block;
+            font-size: 0.71rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .spec-item strong {
+            font-size: 0.93rem;
+            color: var(--text-primary);
+            font-weight: 700;
+        }
+
+        /* Auth Panel */
+        .auth-card {
+            background: linear-gradient(180deg, rgba(16, 22, 35, 0.96), rgba(10, 14, 22, 0.98));
+            border: 1px solid var(--border-strong);
+            border-radius: 18px;
+            padding: 1.55rem;
+            box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+        .mode-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.35rem;
+            background: var(--bg-inset);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            padding: 0.28rem;
+            margin-bottom: 1.2rem;
+        }
+        .mode-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.86rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.16s, color 0.16s;
+        }
+        .mode-btn.active {
+            background: #141c2b;
+            color: var(--text-primary);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+        .btn-google {
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.65rem;
+            padding: 0.7rem 1rem;
+            border-radius: 10px;
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.15s, filter 0.15s;
+        }
+        .btn-google:hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(0.96);
+        }
+        .btn-google:disabled { opacity: 0.55; cursor: not-allowed; }
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin: 1.05rem 0;
+            color: var(--text-muted);
+            font-size: 0.71rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+        .divider::before,
+        .divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+        .auth-form { display: flex; flex-direction: column; gap: 0.8rem; }
+        .field-group { display: flex; flex-direction: column; gap: 0.32rem; }
+        .field-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+        label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+        input {
+            width: 100%;
+            background: var(--bg-inset);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            border-radius: 9px;
+            padding: 0.58rem 0.78rem;
+            font-family: inherit;
+            font-size: 0.87rem;
+            outline: none;
+            transition: border-color 0.18s, box-shadow 0.18s;
+        }
+        input:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+        }
+        .btn-submit {
+            margin-top: 0.2rem;
+            width: 100%;
+            padding: 0.74rem 1.2rem;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--cyan), var(--indigo));
+            color: #05080f;
+            font-family: inherit;
+            font-size: 0.91rem;
+            font-weight: 800;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            cursor: pointer;
+            box-shadow: 0 10px 26px -8px rgba(56, 189, 248, 0.5);
+            transition: transform 0.15s, filter 0.15s;
+        }
+        .btn-submit:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+        .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+        .auth-banner {
+            margin-top: 0.85rem;
+            border-radius: 9px;
+            padding: 0.65rem 0.85rem;
+            font-size: 0.82rem;
+            line-height: 1.48;
+            border: 1px solid transparent;
+        }
+        .auth-banner.error { background: rgba(244, 63, 94, 0.11); border-color: rgba(244, 63, 94, 0.36); color: #fecdd3; }
+        .auth-banner.success { background: rgba(16, 185, 129, 0.11); border-color: rgba(16, 185, 129, 0.36); color: #a7f3d0; }
+        .auth-sub-note {
+            margin-top: 0.9rem;
+            text-align: center;
+            font-size: 0.77rem;
+            color: var(--text-muted);
+        }
+
+        /* Live Telemetry Preview Showcase */
+        .telemetry-showcase {
+            background: linear-gradient(180deg, rgba(20, 27, 42, 0.9), rgba(11, 15, 24, 0.95));
+            border: 1px solid var(--border-strong);
+            border-radius: 16px;
+            padding: 1.25rem;
+            margin-bottom: 2.75rem;
+            box-shadow: 0 24px 60px -22px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 0.95rem;
+        }
+        .preview-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 0.65rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+        .window-dots { display: inline-flex; gap: 0.35rem; }
+        .window-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); display: block; }
+        .telemetry-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.85rem;
+        }
+        .sim-row {
+            background: rgba(255, 255, 255, 0.025);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.8rem 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.7rem;
+        }
+        .sim-title { font-size: 0.84rem; font-weight: 700; margin-bottom: 0.15rem; }
+        .sim-sub { font-size: 0.75rem; color: var(--text-muted); }
+        .score-pill { padding: 0.18rem 0.56rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+        .pill-high { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.35); }
+        .pill-med { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+        .pill-low { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+        .sim-cite {
+            background: rgba(56, 189, 248, 0.06);
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            border-radius: 10px;
+            padding: 0.8rem 0.95rem;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+        .sim-cite strong { color: var(--cyan); font-size: 0.75rem; display: block; margin-bottom: 0.2rem; }
+
+        /* Pipeline & Feature Bento Cards */
+        .pipeline {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.85rem;
+            margin-bottom: 3rem;
+        }
+        .pipe-step {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        .pipe-num { font-size: 0.72rem; color: var(--cyan); font-weight: 700; margin-bottom: 0.35rem; }
+        .pipe-step h4 { font-size: 0.94rem; font-weight: 700; margin-bottom: 0.25rem; }
+        .pipe-step p { font-size: 0.81rem; color: var(--text-muted); }
+
+        .section-title-row {
+            margin-bottom: 1.25rem;
+        }
+        .section-title-row h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; }
+        .section-title-row p { color: var(--text-secondary); font-size: 0.9rem; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.15rem;
+        }
+        .card {
+            position: relative;
+            background: var(--bg-surface);
+            padding: 1.5rem;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+        .card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 189, 248, 0.11), transparent 55%);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            pointer-events: none;
+        }
+        .card:hover { transform: translateY(-2px); border-color: rgba(56, 189, 248, 0.35); }
+        .card:hover::before { opacity: 1; }
+        .card-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.26);
+            color: var(--cyan);
+            display: grid;
+            place-items: center;
+            font-size: 0.88rem;
+            font-weight: 800;
+            margin-bottom: 0.9rem;
+        }
+        .card h3 { color: var(--text-primary); margin-bottom: 0.45rem; font-size: 1.04rem; font-weight: 700; }
+        .card p { color: var(--text-secondary); font-size: 0.88rem; }
+
+        @media (max-width: 980px) {
+            .hero-auth { grid-template-columns: 1fr; padding-top: 2rem; }
+            .telemetry-grid { grid-template-columns: 1fr; }
+            .pipeline { grid-template-columns: repeat(2, 1fr); }
+            .grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 620px) {
+            .field-row-2,
+            .pipeline,
+            .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-glow" aria-hidden="true"></div>
+
+    <div class="page-shell">
+        <nav class="navbar">
+            <a href="/" class="brand">
+                <span class="brand-mark mono">AI</span>
+                <span>AuditAI</span>
+            </a>
+            <div class="nav-right">
+                <span class="nav-pill"><span class="pulse-dot"></span> 9 Calibrated ML Models • Groq RAG</span>
+                <a href="#telemetry" class="btn-outline">Live Telemetry</a>
+                <a href="#capabilities" class="btn-outline">Capabilities</a>
+            </div>
+        </nav>
+
+        <!-- Hero Landing Showcase + Embedded Login / Sign Up Panel -->
+        <section class="hero-auth">
+            <div>
+                <span class="eyebrow">Hybrid Dual-AI Auditing Engine</span>
+                <h1>Continuous Financial Integrity without Spreadsheet Blind Spots</h1>
+                <p class="hero-copy">
+                    Pair calibrated Machine Learning anomaly scoring (0–100 Low/Medium/High tiers, split-payment detection, Benford's Law, &amp; off-hours checks) with citation-backed Groq RAG across ledgers, bank statements, and PDFs.
+                </p>
+                <div class="hero-links">
+                    <a href="#capabilities" class="btn-outline">Explore 4.2 Engine ↓</a>
+                    <a href="/" class="btn-outline">Full Overview Page</a>
+                </div>
+                <div class="spec-strip">
+                    <div class="spec-item">
+                        <span>Per-Row Scoring</span>
+                        <strong class="mono">0–100 + Tiers</strong>
+                    </div>
+                    <div class="spec-item">
+                        <span>Forensic Checks</span>
+                        <strong class="mono">5 Audit Layers</strong>
+                    </div>
+                    <div class="spec-item">
+                        <span>AI Categorizer</span>
+                        <strong class="mono">Chart of Accounts</strong>
+                    </div>
+                    <div class="spec-item">
+                        <span>Formats Supported</span>
+                        <strong class="mono">PDF • CSV • XLSX</strong>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="auth-card" aria-label="Authentication Form">
+                <div class="mode-tabs" role="tablist">
+                    <button type="button" class="mode-btn {{ 'active' if mode != 'signup' else '' }}" data-mode="login">Sign In</button>
+                    <button type="button" class="mode-btn {{ 'active' if mode == 'signup' else '' }}" data-mode="signup">Create Account</button>
+                </div>
+
+                <button type="button" id="googleAuthBtn" class="btn-google" {{ '' if auth_enabled else 'disabled' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                    </svg>
+                    <span>Continue with Google</span>
+                </button>
+
+                <div class="divider mono">OR CONTINUE WITH EMAIL</div>
+
+                <form id="authForm" class="auth-form">
+                    <div id="signupFields" class="field-row-2 signup-only {{ '' if mode == 'signup' else 'hidden' }}">
+                        <div class="field-group">
+                            <label for="fullNameInput">Full Name</label>
+                            <input type="text" id="fullNameInput" name="full_name" placeholder="Jane Doe" autocomplete="name">
+                        </div>
+                        <div class="field-group">
+                            <label for="companyInput">Company / Firm</label>
+                            <input type="text" id="companyInput" name="company_name" placeholder="Acme Audit LLP" autocomplete="organization">
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="emailInput">Work Email</label>
+                        <input type="email" id="emailInput" name="email" placeholder="auditor@company.com" autocomplete="email" required>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="passwordInput">Password</label>
+                        <input type="password" id="passwordInput" name="password" placeholder="At least 6 characters" autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}" minlength="6" required>
+                    </div>
+
+                    <button type="submit" id="authSubmitBtn" class="btn-submit" {{ '' if auth_enabled else 'disabled' }}>
+                        {{ 'Create AuditAI Account' if mode == 'signup' else 'Sign In to Workspace' }}
+                    </button>
+                </form>
+
+                <div id="authBanner" class="auth-banner hidden" role="status" aria-live="polite"></div>
+
+                {% if not auth_enabled %}
+                <div class="auth-banner error">
+                    Supabase environment variables (<code>SUPABASE_URL</code>, <code>SUPABASE_KEY</code>) are not configured in <code>.env</code>.
+                </div>
+                {% endif %}
+
+                <p class="auth-sub-note">
+                    Authenticated sessions sync directly with Supabase <span class="mono">user_profiles</span> &amp; attribute reviewer actions.
+                </p>
+            </aside>
+        </section>
+
+        <!-- Live Telemetry Showcase -->
+        <section id="telemetry" class="telemetry-showcase" aria-label="Live Dual-AI Audit Telemetry Preview">
+            <div class="preview-top">
+                <span class="window-dots"><i></i><i></i><i></i></span>
+                <span class="mono">audit_telemetry • dual-ai</span>
+            </div>
+            <div class="telemetry-grid">
+                <div class="sim-row">
+                    <div>
+                        <div class="sim-title">Row 23 — Gusto Payroll Services</div>
+                        <div class="sim-sub">Duplicate amount ($22,840.00) • Prior vendor/acct spike</div>
+                    </div>
+                    <span class="score-pill pill-high mono">84/100 HIGH</span>
+                </div>
+                <div class="sim-row">
+                    <div>
+                        <div class="sim-title">Rows 11–12 — CloudHost Structuring</div>
+                        <div class="sim-sub">Split payment ($9,750 across 2 txns in 1d &lt; $10k)</div>
+                    </div>
+                    <span class="score-pill pill-med mono">56/100 MED</span>
+                </div>
+                <div class="sim-row">
+                    <div>
+                        <div class="sim-title">Benford Leading-Digit Conformity</div>
+                        <div class="sim-sub">MAD 0.0114 • Acceptable Conformity</div>
+                    </div>
+                    <span class="score-pill pill-low mono">PASS</span>
+                </div>
+            </div>
+            <div class="sim-cite">
+                <strong>GROQ CITATION RAG • OPENAI/GPT-OSS-120B</strong>
+                "Row 23 triggered a 48.39% ML score because Gusto Payroll already posted $22,840.00 on 2026-11-03..."
+                <span class="mono" style="color:var(--cyan);display:block;margin-top:0.2rem;">[test_audit_ledger.csv — Row 23]</span>
+            </div>
+        </section>
+
+        <!-- 4-Stage Audit Pipeline -->
+        <section class="pipeline" aria-label="Audit Pipeline">
+            <div class="pipe-step">
+                <div class="pipe-num mono">01 // INGEST</div>
+                <h4>Unified Multi-Format</h4>
+                <p>CSV/XLSX Pandas normalization &amp; automatic PDF boilerplate stripping + chunking.</p>
+            </div>
+            <div class="pipe-step">
+                <div class="pipe-num mono">02 // SCORE 4.2</div>
+                <h4>ML + 5 Forensic Layers</h4>
+                <p>0–100 risk scoring, split payments, duplicate refs, Benford MAD &amp; timing anomalies.</p>
+            </div>
+            <div class="pipe-step">
+                <div class="pipe-num mono">03 // COPILOT</div>
+                <h4>Grounded Groq RAG</h4>
+                <p>Strict TPM-budgeted retrieval across all PDFs &amp; ledgers with row-exact math.</p>
+            </div>
+            <div class="pipe-step">
+                <div class="pipe-num mono">04 // SIGN-OFF</div>
+                <h4>Reconcile &amp; Export</h4>
+                <p>Bank-to-ledger matching, human review log, &amp; one-click Executive Audit Packs.</p>
+            </div>
+        </section>
+
+        <!-- Platform Capabilities Grid -->
+        <section id="capabilities">
+            <div class="section-title-row">
+                <h2>Built for Continuous Audit Readiness</h2>
+                <p>Every anomaly score, heuristic rule, and LLM citation is verifiable down to the exact row.</p>
+            </div>
+
+            <div class="grid">
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">01</div>
+                    <h3>Multi-Format Ingestion &amp; Normalization</h3>
+                    <p>Ingest CSV/XLSX ledgers, bank statements, and PDFs up to 128 MB with standardized dates, currency cleanup, and AI Chart of Accounts classification.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">02</div>
+                    <h3>Custom ML Risk Engine (0–100)</h3>
+                    <p>Evaluates every row via isotonic-calibrated models and assigns Low, Medium, or High tiers with duplicate invoice &amp; split-payment structuring detection.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">03</div>
+                    <h3>Benford's Law &amp; Timing Forensics</h3>
+                    <p>Spots first-digit deviations, 3x vendor baseline outliers, weekend or late-night postings, and round-dollar manual journal entries automatically.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">04</div>
+                    <h3>Groq RAG Audit Assistant</h3>
+                    <p>Ask natural-language questions or compare specific rows across uploaded PDFs and ledgers under strict 8,000 TPM budget control with inline citations.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">05</div>
+                    <h3>Automated Bank Reconciliation</h3>
+                    <p>Cross-check bank statements against internal ledgers or multi-sheet workbooks to isolate unmatched withdrawals, deposits, and net variances.</p>
+                </article>
+                <article class="card spotlight-card">
+                    <div class="card-icon mono">06</div>
+                    <h3>Human Review Trail &amp; Audit Packs</h3>
+                    <p>Track a live 0–100 Audit Readiness Score, record timestamped reviewer decisions, and export printable Executive PDF or structured CSV audit reports.</p>
+                </article>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        (() => {
+            document.querySelectorAll(".spotlight-card").forEach((card) => {
+                card.addEventListener("mousemove", (e) => {
+                    const rect = card.getBoundingClientRect();
+                    card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+                    card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+                });
+            });
+
+            let currentMode = {{ mode | tojson }};
+            const nextUrl = {{ next_url | tojson }};
+            const supabaseUrl = {{ supabase_url | tojson }};
+            const supabaseKey = {{ supabase_key | tojson }};
+
+            const modeBtns = document.querySelectorAll(".mode-btn[data-mode]");
+            const signupFields = document.getElementById("signupFields");
+            const authSubmitBtn = document.getElementById("authSubmitBtn");
+            const googleAuthBtn = document.getElementById("googleAuthBtn");
+            const authForm = document.getElementById("authForm");
+            const authBanner = document.getElementById("authBanner");
+            const passwordInput = document.getElementById("passwordInput");
+
+            function showBanner(type, text) {
+                authBanner.className = `auth-banner ${type}`;
+                authBanner.textContent = text;
+                authBanner.classList.remove("hidden");
+            }
+
+            function setMode(mode) {
+                currentMode = mode === "signup" ? "signup" : "login";
+                modeBtns.forEach((b) => b.classList.toggle("active", b.dataset.mode === currentMode));
+                signupFields.classList.toggle("hidden", currentMode !== "signup");
+                authSubmitBtn.textContent = currentMode === "signup" ? "Create AuditAI Account" : "Sign In to Workspace";
+                passwordInput.setAttribute("autocomplete", currentMode === "signup" ? "new-password" : "current-password");
+                authBanner.classList.add("hidden");
+                const targetPath = currentMode === "signup" ? "/signup" : "/login";
+                window.history.replaceState({}, "", `${targetPath}?next=${encodeURIComponent(nextUrl)}`);
+            }
+
+            modeBtns.forEach((btn) => {
+                btn.addEventListener("click", () => setMode(btn.dataset.mode));
+            });
+
+            if (googleAuthBtn && supabaseUrl && supabaseKey && window.supabase?.createClient) {
+                const sbClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+                googleAuthBtn.addEventListener("click", async () => {
+                    googleAuthBtn.disabled = true;
+                    authBanner.classList.add("hidden");
+                    try {
+                        const callbackUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextUrl)}`;
+                        const { error } = await sbClient.auth.signInWithOAuth({
+                            provider: "google",
+                            options: { redirectTo: callbackUrl },
+                        });
+                        if (error) {
+                            showBanner("error", error.message || "Google sign-in failed.");
+                            googleAuthBtn.disabled = false;
+                        }
+                    } catch (err) {
+                        showBanner("error", err.message || "Unable to initiate Google sign-in.");
+                        googleAuthBtn.disabled = false;
+                    }
+                });
+            }
+
+            authForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                authBanner.classList.add("hidden");
+                const email = document.getElementById("emailInput").value.trim();
+                const password = passwordInput.value;
+                const fullName = document.getElementById("fullNameInput").value.trim();
+                const companyName = document.getElementById("companyInput").value.trim();
+
+                authSubmitBtn.disabled = true;
+                authSubmitBtn.textContent = currentMode === "signup" ? "Creating Account..." : "Signing In...";
+
+                try {
+                    const endpoint = currentMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+                    const resp = await fetch(endpoint, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            email,
+                            password,
+                            full_name: fullName,
+                            company_name: companyName,
+                            next: nextUrl,
+                        }),
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok) {
+                        showBanner("error", data.error || "Authentication failed.");
+                        return;
+                    }
+                    if (data.authenticated) {
+                        showBanner("success", "Authenticated! Redirecting to your AuditAI dashboard...");
+                        window.location.href = data.redirect || nextUrl || "/dashboard";
+                        return;
+                    }
+                    if (data.confirmation_required) {
+                        showBanner("success", data.message || "Check your email to confirm your account.");
+                        setMode("login");
+                    }
+                } catch (err) {
+                    showBanner("error", err.message || "Network error during authentication.");
+                } finally {
+                    authSubmitBtn.disabled = false;
+                    authSubmitBtn.textContent = currentMode === "signup" ? "Create AuditAI Account" : "Sign In to Workspace";
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
