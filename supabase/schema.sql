@@ -115,3 +115,6 @@ create trigger on_auth_user_created
     after insert on auth.users
     for each row
     execute function public.handle_new_auth_user();
+
+-- Signed-in users need table privileges; Row-Level Security above still limits them to their own rows.
+grant select, insert, update, delete on public.user_profiles to authenticated;

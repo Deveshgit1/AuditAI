@@ -1,6 +1,6 @@
 (() => {
     const ALLOWED_EXTS = [".pdf", ".csv", ".xlsx"];
-    const MAX_FILE_BYTES = 128 * 1024 * 1024;
+    const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
     const state = {
         documents: [],
@@ -647,7 +647,7 @@
             }
             if (file.size > MAX_FILE_BYTES) {
                 setSelectedFiles([]);
-                showBanner("error", `"${file.name}" exceeds the 128 MB upload limit.`);
+                showBanner("error", `"${file.name}" exceeds the 50 MB upload limit.`);
                 return;
             }
             validFiles.push(file);
@@ -878,7 +878,10 @@
             return;
         }
         el.activeDocSwitcher.disabled = false;
-        el.activeDocSwitcher.innerHTML = state.documents
+        const placeholder = state.documents.some((d) => d.id === state.selectedDocId)
+            ? ""
+            : '<option value="" selected disabled>Select a file…</option>';
+        el.activeDocSwitcher.innerHTML = placeholder + state.documents
             .map(
                 (d) =>
                     `<option value="${escapeHtml(d.id)}" ${d.id === state.selectedDocId ? "selected" : ""}>${escapeHtml(d.filename)} (${escapeHtml(d.file_format || "PDF")} • ${escapeHtml(d.risk_level)} ${d.risk_score}/100)</option>`
@@ -1935,6 +1938,41 @@
         renderInspector(state.selectedDoc);
     }
 
+    async function postJson(url, body) {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        return { response, data: await response.json() };
+    }
+
+    // Send the file straight to storage when the server offers it; otherwise post it to the app.
+    async function uploadFile(file, docType) {
+        const signed = await postJson("/api/uploads/sign", { filename: file.name, size: file.size });
+        if (!signed.response.ok) return signed;
+
+        if (signed.data.direct) {
+            const stored = await fetch(signed.data.upload_url, {
+                method: "PUT",
+                headers: { "Content-Type": file.type || "application/octet-stream" },
+                body: file,
+            });
+            if (!stored.ok) throw new Error(`Storage upload failed (${stored.status})`);
+            return postJson("/api/uploads/complete", { path: signed.data.path, doc_type: docType });
+        }
+
+        if (file.size > signed.data.max_bytes) {
+            const limit = Math.round(signed.data.max_bytes / (1024 * 1024));
+            return { response: { ok: false }, data: { error: `Exceeds the ${limit} MB limit` } };
+        }
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("doc_type", docType);
+        const response = await fetch("/api/upload", { method: "POST", body: formData });
+        return { response, data: await response.json() };
+    }
+
     async function handleUploadSubmit(event) {
         event.preventDefault();
         if (!state.selectedFiles.length) {
@@ -1958,18 +1996,10 @@
                     `Uploading (${i + 1}/${filesToUpload.length}) "${file.name}" and running audit analysis...`
                 );
 
-                const formData = new FormData();
-                formData.append("file", file);
                 const docType = filesToUpload.length > 1
                     ? (inferDocTypeFromFilename(file.name) || el.docTypeSelect.value)
                     : el.docTypeSelect.value;
-                formData.append("doc_type", docType);
-
-                const response = await fetch("/api/upload", {
-                    method: "POST",
-                    body: formData,
-                });
-                const data = await response.json();
+                const { response, data } = await uploadFile(file, docType);
 
                 if (!response.ok) {
                     errors.push(`${file.name}: ${data.error || "Upload failed"}`);

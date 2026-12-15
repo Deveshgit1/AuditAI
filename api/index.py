@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 from flask import Flask, Response, has_request_context, jsonify, redirect, render_template, request, send_file, session, url_for
 from groq import Groq
 from pypdf import PdfReader
+from werkzeug.datastructures import FileStorage
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
@@ -28,6 +29,7 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from src import storage  # noqa: E402
 from src.compliance_rag import (  # noqa: E402
     is_policy_document,
     run_policy_compliance_cross_check,
@@ -47,7 +49,10 @@ static_dir = os.path.join(BASE_DIR, "static")
 
 app = Flask(__name__, template_folder=template_dir, static_folder=static_dir)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-secret-key")
-app.config["MAX_CONTENT_LENGTH"] = 128 * 1024 * 1024  # 128 MB upload limit
+# Vercel rejects request bodies above 4.5 MB; larger files go straight to Supabase Storage.
+_MAX_POST_MB = 4 if os.getenv("VERCEL") else 50
+app.config["MAX_CONTENT_LENGTH"] = _MAX_POST_MB * 1024 * 1024
+MAX_PROXIED_DOWNLOAD_BYTES = 4 * 1024 * 1024
 GROQ_MODEL_NAME = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 ALLOWED_EXTENSIONS = {".pdf", ".csv", ".xlsx"}
@@ -148,6 +153,12 @@ def _current_vault_ctx() -> tuple[str, str, str]:
         safe_uid = re.sub(r"[^a-zA-Z0-9_-]", "", str(user["id"]))
         if safe_uid:
             return f"user_{safe_uid}", str(user["id"]), str(session.get("sb_access_token") or "")
+    # On a public deployment each logged-out browser gets its own vault.
+    if os.getenv("VERCEL") or app.config.get("ISOLATE_ANONYMOUS_VAULTS"):
+        if "anon_id" not in session:
+            session.permanent = True
+            session["anon_id"] = uuid.uuid4().hex
+        return f"anon_{session['anon_id']}", "", ""
     return "default", "", ""
 
 
@@ -164,6 +175,19 @@ def _vault_metadata_file(vault_key: str) -> str:
     if vault_key == "default":
         return METADATA_FILE
     return os.path.join(_vault_dir(vault_key), "documents_metadata.json")
+
+
+def _restore_stored_file(doc: dict, stored_path: str | None) -> None:
+    """Fetch the original from Supabase Storage when this instance has no local copy."""
+    storage_path = doc.get("storage_path")
+    if not (stored_path and storage_path and storage.enabled()) or os.path.exists(stored_path):
+        return
+    try:
+        data = storage.download(storage_path)
+        with open(stored_path, "wb") as handle:
+            handle.write(data)
+    except (httpx.HTTPError, OSError):
+        app.logger.warning("Could not restore %s from storage", storage_path)
 
 
 def _df_cache_key(doc_id: str, stored_filename: str, vault_key: str | None = None) -> str:
@@ -1556,6 +1580,7 @@ def _get_document_dataframe(doc: dict) -> pd.DataFrame | None:
             return cached
 
     stored_path = _safe_stored_path(doc.get("stored_filename", ""))
+    _restore_stored_file(doc, stored_path)
     if not stored_path or not os.path.exists(stored_path):
         return None
 
@@ -1778,6 +1803,7 @@ def _ensure_full_tabular_profile(doc: dict, docs: dict[str, dict]) -> bool:
             return False
 
         stored_path = _safe_stored_path(doc.get("stored_filename", ""))
+        _restore_stored_file(doc, stored_path)
         if stored_path and os.path.exists(stored_path):
             with open(stored_path, "rb") as handle:
                 raw_pages = _extract_pdf_pages(handle.read())
@@ -1827,6 +1853,7 @@ def _ensure_full_tabular_profile(doc: dict, docs: dict[str, dict]) -> bool:
         return False
 
     stored_path = _safe_stored_path(doc.get("stored_filename", ""))
+    _restore_stored_file(doc, stored_path)
     if not stored_path or not os.path.exists(stored_path):
         return False
 
@@ -2045,7 +2072,7 @@ def _query_dataframe_for_question(doc: dict, question: str) -> dict | None:
 
         mask = amts > min_amt if min_amt > 0 else pd.Series(True, index=df.index)
         if cat_hints:
-            text_blob = df.astype(str).agg(" ".join, axis=1).str.lower()
+            text_blob = df.fillna("").astype(str).agg(" ".join, axis=1).str.lower()
             hint_pat = "|".join(re.escape(h) for h in cat_hints)
             cat_mask = text_blob.str.contains(hint_pat, regex=True, na=False)
             if cat_mask.any():
@@ -2652,7 +2679,7 @@ def _generate_groq_audit_insight(
         client.close()
 
 
-def _ingest_uploaded_file(uploaded_file, doc_type: str, pdf_only: bool = False):
+def _ingest_uploaded_file(uploaded_file, doc_type: str, pdf_only: bool = False, storage_path: str = ""):
     """Validate, parse, score, and persist an uploaded PDF, CSV, or XLSX file."""
     if not uploaded_file or not uploaded_file.filename:
         return jsonify({"error": "Please select a file to upload."}), 400
@@ -2818,6 +2845,7 @@ def _ingest_uploaded_file(uploaded_file, doc_type: str, pdf_only: bool = False):
         "filename": safe_name,
         "file_format": file_format,
         "stored_filename": stored_filename,
+        "storage_path": storage_path,
         "doc_type": doc_type,
         "size_bytes": len(file_bytes),
         "page_count": physical_page_count,
@@ -2861,7 +2889,7 @@ def _ingest_uploaded_file(uploaded_file, doc_type: str, pdf_only: bool = False):
 
 @app.errorhandler(RequestEntityTooLarge)
 def handle_file_too_large(_err):
-    return jsonify({"error": "Uploaded file exceeds the 128 MB limit."}), 413
+    return jsonify({"error": f"Uploaded file exceeds the {_MAX_POST_MB} MB limit."}), 413
 
 
 @app.route("/")
@@ -2921,6 +2949,65 @@ def upload_unified():
     uploaded_file = request.files["file"]
     doc_type = (request.form.get("doc_type") or "General Ledger").strip()
     return _ingest_uploaded_file(uploaded_file, doc_type=doc_type, pdf_only=False)
+
+
+def _delete_from_storage(path: str) -> None:
+    if not storage.enabled():
+        return
+    try:
+        storage.delete(path)
+    except httpx.HTTPError:
+        app.logger.warning("Could not delete %s from storage", path)
+
+
+@app.route("/api/uploads/sign", methods=["POST"])
+def sign_upload():
+    """Hand the browser a one-time URL so the file skips the function's request size limit."""
+    payload = request.get_json(silent=True) or {}
+    safe_name = secure_filename(str(payload.get("filename") or ""))
+    if os.path.splitext(safe_name.lower())[1] not in ALLOWED_EXTENSIONS:
+        return jsonify({"error": "Unsupported file type. Upload a .pdf, .csv, or .xlsx file."}), 400
+    if not storage.enabled():
+        return jsonify({"direct": False, "max_bytes": app.config["MAX_CONTENT_LENGTH"]})
+    size = payload.get("size")
+    if not isinstance(size, int) or size <= 0:
+        return jsonify({"error": "Uploaded file is empty."}), 400
+    if size > storage.MAX_UPLOAD_BYTES:
+        return jsonify({"error": "Uploaded file exceeds the 50 MB limit."}), 413
+    path = f"{_current_vault_ctx()[0]}/{uuid.uuid4().hex[:12]}_{safe_name}"
+    try:
+        upload_url = storage.signed_upload_url(path)
+    except httpx.HTTPError:
+        app.logger.exception("Could not create a signed upload URL")
+        return jsonify({"error": "File storage is unavailable. Check the Supabase bucket and key."}), 502
+    return jsonify({"direct": True, "path": path, "upload_url": upload_url})
+
+
+@app.route("/api/uploads/complete", methods=["POST"])
+def complete_upload():
+    """Read a directly uploaded file back from storage and audit it."""
+    payload = request.get_json(silent=True) or {}
+    path = str(payload.get("path") or "")
+    vault_key = _current_vault_ctx()[0]
+    match = re.fullmatch(rf"{re.escape(vault_key)}/[0-9a-f]{{12}}_([A-Za-z0-9_.-]+)", path)
+    if not match or not storage.enabled():
+        return jsonify({"error": "Upload not found for this account."}), 403
+    try:
+        data = storage.download(path)
+    except httpx.HTTPError:
+        return jsonify({"error": "The uploaded file did not reach storage. Please try again."}), 404
+    if len(data) > storage.MAX_UPLOAD_BYTES:
+        _delete_from_storage(path)
+        return jsonify({"error": "Uploaded file exceeds the 50 MB limit."}), 413
+
+    response, status = _ingest_uploaded_file(
+        FileStorage(stream=io.BytesIO(data), filename=match.group(1)),
+        doc_type=str(payload.get("doc_type") or "General Ledger").strip(),
+        storage_path=path,
+    )
+    if status != 201:
+        _delete_from_storage(path)
+    return response, status
 
 
 @app.route("/api/upload-pdf", methods=["POST"])
@@ -3082,7 +3169,11 @@ def view_document_file(doc_id: str):
     if not doc:
         return jsonify({"error": "Document not found."}), 404
 
+    if doc.get("storage_path") and storage.enabled() and doc.get("size_bytes", 0) > MAX_PROXIED_DOWNLOAD_BYTES:
+        return redirect(storage.signed_download_url(doc["storage_path"], doc["filename"]))
+
     stored_path = _safe_stored_path(doc.get("stored_filename", ""))
+    _restore_stored_file(doc, stored_path)
     if not stored_path or not os.path.exists(stored_path):
         return jsonify({"error": "Original file is no longer available on disk."}), 404
 
@@ -3300,6 +3391,8 @@ def delete_document(doc_id: str):
             os.remove(stored_path)
         except OSError:
             pass
+    if doc.get("storage_path"):
+        _delete_from_storage(doc["storage_path"])
 
     cache_key = _df_cache_key(doc_id, doc.get("stored_filename", ""))
     with _DF_CACHE_LOCK:

@@ -60,3 +60,6 @@ create trigger trg_user_documents_updated_at
     before update on public.user_documents
     for each row
     execute function public.set_user_documents_updated_at();
+
+-- Signed-in users need table privileges; Row-Level Security above still limits them to their own rows.
+grant select, insert, update, delete on public.user_documents to authenticated;
