@@ -230,6 +230,9 @@ class FlaskPlatformEndpointTests(unittest.TestCase):
         with app_mod._DF_CACHE_LOCK:
             app_mod._DF_CACHE.clear()
         app_mod.app.config["TESTING"] = True
+        storage_patch = unittest.mock.patch.object(app_mod.storage, "enabled", return_value=False)
+        storage_patch.start()
+        self.addCleanup(storage_patch.stop)
         self.client = app_mod.app.test_client()
 
     def tearDown(self):

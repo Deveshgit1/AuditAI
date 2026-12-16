@@ -40,6 +40,9 @@ class FakeStorage:
         if request.method == "DELETE":
             self.objects.pop(key, None)
             return httpx.Response(200, json={})
+        if request.method in {"POST", "PUT"}:
+            self.objects[key] = request.content
+            return httpx.Response(200, json={"Key": f"audit-uploads/{key}"})
         if key in self.objects:
             return httpx.Response(200, content=self.objects[key])
         return httpx.Response(404, json={"error": "not found"})
@@ -143,6 +146,76 @@ class DirectUploadTests(_Base):
         path, resp = self.direct_upload()
         self.client.delete(f"/api/documents/{resp.get_json()['document']['id']}")
         self.assertNotIn(path, self.fake.objects)
+
+    def test_reconcile_restores_from_storage_and_upload_fallback_after_tmp_wipe(self):
+        bank_csv = b"Date,Counterparty,Debit,Credit,Reference\n2026-01-01,Stripe,0,100,DEP-1\n"
+        ledger_csv = b"Date,Vendor,Debit,Credit,Invoice_ID\n2026-01-01,Stripe,0,100,DEP-1\n"
+
+        r_bank = self.client.post(
+            "/api/upload",
+            data={"file": (io.BytesIO(bank_csv), "bank.csv"), "doc_type": "Bank Statement"},
+            content_type="multipart/form-data",
+        )
+        _, r_led = self.direct_upload(data=ledger_csv, filename="ledger.csv")
+        self.assertEqual(r_bank.status_code, 201)
+        self.assertEqual(r_led.status_code, 201)
+
+        bank_id = r_bank.get_json()["document"]["id"]
+        led_id = r_led.get_json()["document"]["id"]
+        self.assertTrue(r_bank.get_json()["document"]["storage_path"])
+
+        self.wipe_local_copies()
+        rec = self.client.post("/api/reconcile", json={"bank_doc_id": bank_id, "ledger_doc_id": led_id})
+        self.assertEqual(rec.status_code, 200, rec.get_json())
+        self.assertEqual(rec.get_json()["reconciliation"]["matched_count"], 1)
+
+    def test_reconcile_restores_legacy_doc_from_postgres_raw_base64(self):
+        import base64
+
+        bank_csv = b"Date,Counterparty,Debit,Credit,Reference\n2026-01-01,Stripe,0,250,DEP-2\n"
+        ledger_csv = b"Date,Vendor,Debit,Credit,Invoice_ID\n2026-01-01,Stripe,0,250,DEP-2\n"
+
+        with self.client.session_transaction() as sess:
+            sess["user"] = {"id": "user-123", "email": "auditor@acme.com"}
+            sess["sb_access_token"] = "tok-123"
+
+        with unittest.mock.patch.dict(os.environ, {"SUPABASE_KEY": "sb-anon-key"}):
+            r_bank = self.client.post(
+                "/api/upload",
+                data={"file": (io.BytesIO(bank_csv), "bank.csv"), "doc_type": "Bank Statement"},
+                content_type="multipart/form-data",
+            )
+            r_led = self.client.post(
+                "/api/upload",
+                data={"file": (io.BytesIO(ledger_csv), "legacy_ledger.csv"), "doc_type": "General Ledger"},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(r_bank.status_code, 201)
+            self.assertEqual(r_led.status_code, 201)
+
+            bank_id = r_bank.get_json()["document"]["id"]
+            led_id = r_led.get_json()["document"]["id"]
+
+            # Simulate legacy record lacking storage_path AND empty /tmp file
+            vault_key = "user_user-123"
+            app_mod._USER_VAULT_DOCS[vault_key][led_id]["storage_path"] = ""
+            meta_file = Path(app_mod._vault_metadata_file(vault_key))
+            if meta_file.exists():
+                meta_file.write_text(json.dumps(app_mod._USER_VAULT_DOCS[vault_key]), encoding="utf-8")
+            self.wipe_local_copies()
+
+            fake_pg_resp = unittest.mock.MagicMock(
+                status_code=200,
+                json=lambda: [{"raw_base64": base64.b64encode(ledger_csv).decode("ascii")}],
+            )
+            with unittest.mock.patch.object(app_mod.storage, "download", return_value=bank_csv), unittest.mock.patch.object(
+                app_mod.httpx, "Client"
+            ) as mock_http:
+                mock_http.return_value.__enter__.return_value.get.return_value = fake_pg_resp
+                rec = self.client.post("/api/reconcile", json={"bank_doc_id": bank_id, "ledger_doc_id": led_id})
+
+        self.assertEqual(rec.status_code, 200, rec.get_json())
+        self.assertEqual(rec.get_json()["reconciliation"]["matched_count"], 1)
 
 
 class WithoutStorageTests(_Base):

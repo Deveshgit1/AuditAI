@@ -177,17 +177,48 @@ def _vault_metadata_file(vault_key: str) -> str:
     return os.path.join(_vault_dir(vault_key), "documents_metadata.json")
 
 
-def _restore_stored_file(doc: dict, stored_path: str | None) -> None:
-    """Fetch the original from Supabase Storage when this instance has no local copy."""
+def _restore_stored_file(doc: dict, stored_path: str | None) -> bool:
+    """Restore missing file bytes from Supabase Storage or Postgres `raw_base64` fallback."""
+    if not stored_path:
+        return False
+    if os.path.exists(stored_path):
+        return True
+
+    os.makedirs(os.path.dirname(stored_path), exist_ok=True)
     storage_path = doc.get("storage_path")
-    if not (stored_path and storage_path and storage.enabled()) or os.path.exists(stored_path):
-        return
-    try:
-        data = storage.download(storage_path)
-        with open(stored_path, "wb") as handle:
-            handle.write(data)
-    except (httpx.HTTPError, OSError):
-        app.logger.warning("Could not restore %s from storage", storage_path)
+    if storage_path and storage.enabled():
+        try:
+            data = storage.download(storage_path)
+            with open(stored_path, "wb") as handle:
+                handle.write(data)
+            return True
+        except (httpx.HTTPError, OSError):
+            app.logger.warning("Could not restore %s from storage", storage_path)
+
+    vault_key, user_id, access_token = _current_vault_ctx()
+    sb_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    sb_key = os.getenv("SUPABASE_KEY", "").strip()
+    if vault_key != "default" and user_id and access_token and sb_url and sb_key and doc.get("id"):
+        try:
+            with httpx.Client(timeout=12.0) as http:
+                resp = http.get(
+                    f"{sb_url}/rest/v1/user_documents?select=raw_base64&user_id=eq.{user_id}&id=eq.{doc['id']}&limit=1",
+                    headers={
+                        "apikey": sb_key,
+                        "Authorization": f"Bearer {access_token}",
+                    },
+                )
+            if resp.status_code == 200:
+                rows = resp.json()
+                raw_b64 = rows[0].get("raw_base64") if isinstance(rows, list) and rows else None
+                if raw_b64:
+                    with open(stored_path, "wb") as handle:
+                        handle.write(base64.b64decode(raw_b64))
+                    return True
+        except Exception:
+            app.logger.warning("Could not restore document %s from Supabase user_documents", doc.get("id"))
+
+    return os.path.exists(stored_path)
 
 
 def _df_cache_key(doc_id: str, stored_filename: str, vault_key: str | None = None) -> str:
@@ -277,7 +308,11 @@ def _hydrate_user_vault_from_supabase(vault_key: str, user_id: str, access_token
             doc_id = row.get("id")
             if not isinstance(rec, dict) or not doc_id:
                 continue
-            if doc_id not in local_docs:
+            if doc_id not in local_docs or (
+                isinstance(local_docs[doc_id], dict)
+                and not local_docs[doc_id].get("storage_path")
+                and rec.get("storage_path")
+            ):
                 local_docs[doc_id] = rec
                 changed = True
             stored_name = rec.get("stored_filename", "")
@@ -1573,15 +1608,17 @@ def _get_document_dataframe(doc: dict) -> pd.DataFrame | None:
     if file_format not in {"CSV", "XLSX"}:
         return None
 
-    cache_key = _df_cache_key(doc["id"], doc.get("stored_filename", ""))
+    stored_filename = doc.get("stored_filename") or (
+        f"{doc['id']}_{secure_filename(doc.get('filename') or 'document')}" if doc.get("filename") else ""
+    )
+    cache_key = _df_cache_key(doc["id"], stored_filename)
     with _DF_CACHE_LOCK:
         cached = _DF_CACHE.get(cache_key)
         if cached is not None:
             return cached
 
-    stored_path = _safe_stored_path(doc.get("stored_filename", ""))
-    _restore_stored_file(doc, stored_path)
-    if not stored_path or not os.path.exists(stored_path):
+    stored_path = _safe_stored_path(stored_filename)
+    if not _restore_stored_file(doc, stored_path):
         return None
 
     with open(stored_path, "rb") as handle:
@@ -2749,7 +2786,19 @@ def _ingest_uploaded_file(uploaded_file, doc_type: str, pdf_only: bool = False, 
         except OSError:
             stored_filename = ""
 
-    if parsed_df is not None and stored_filename:
+    if not storage_path and storage.enabled() and stored_filename:
+        candidate_storage = f"{_current_vault_ctx()[0]}/{stored_filename}"
+        try:
+            storage.upload(
+                candidate_storage,
+                file_bytes,
+                content_type=FORMAT_MIME_TYPES.get(file_format, "application/octet-stream"),
+            )
+            storage_path = candidate_storage
+        except httpx.HTTPError:
+            app.logger.warning("Could not mirror %s to Supabase Storage", candidate_storage)
+
+    if parsed_df is not None:
         with _DF_CACHE_LOCK:
             if len(_DF_CACHE) >= 4:
                 _DF_CACHE.pop(next(iter(_DF_CACHE)), None)
@@ -3638,12 +3687,32 @@ def reconcile_documents():
     bank_doc = docs.get(bank_doc_id)
     ledger_doc = docs.get(ledger_doc_id)
     if not bank_doc or not ledger_doc:
+        vault_key, user_id, access_token = _current_vault_ctx()
+        if vault_key != "default" and user_id and access_token:
+            with _STORE_LOCK:
+                _VAULT_SYNCED_USERS.discard(vault_key)
+            docs = _load_documents()
+            bank_doc = docs.get(bank_doc_id)
+            ledger_doc = docs.get(ledger_doc_id)
+    if not bank_doc or not ledger_doc:
         return jsonify({"error": "One or both selected documents were not found."}), 404
 
     bank_df = _get_document_dataframe(bank_doc)
     ledger_df = _get_document_dataframe(ledger_doc)
     if bank_df is None or ledger_df is None:
-        return jsonify({"error": "Both reconciliation sources must be CSV or XLSX files stored on disk."}), 400
+        missing = [
+            d["filename"]
+            for d, df_obj in ((bank_doc, bank_df), (ledger_doc, ledger_df))
+            if df_obj is None
+        ]
+        return jsonify(
+            {
+                "error": (
+                    f"Could not load {', '.join(missing)} from storage or local disk. "
+                    "Re-upload any older file missing from cloud storage and retry."
+                )
+            }
+        ), 400
 
     bank_label = bank_doc["filename"]
     ledger_label = ledger_doc["filename"]

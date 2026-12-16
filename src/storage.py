@@ -28,11 +28,15 @@ def enabled() -> bool:
 
 
 def _request(method: str, route: str, **kwargs) -> httpx.Response:
+    req_headers = {"apikey": _key(), "Authorization": f"Bearer {_key()}"}
+    extra_headers = kwargs.pop("headers", None)
+    if isinstance(extra_headers, dict):
+        req_headers.update(extra_headers)
     with httpx.Client(timeout=60.0) as http:
         resp = http.request(
             method,
             f"{_url()}/storage/v1/object/{route}",
-            headers={"apikey": _key(), "Authorization": f"Bearer {_key()}"},
+            headers=req_headers,
             **kwargs,
         )
     resp.raise_for_status()
@@ -49,6 +53,21 @@ def signed_download_url(path: str, filename: str) -> str:
     """Short-lived URL the browser can download the file from."""
     data = _request("POST", f"sign/{BUCKET}/{quote(path)}", json={"expiresIn": 120}).json()
     return f"{_url()}/storage/v1{data['signedURL']}&download={quote(filename)}"
+
+
+def upload(path: str, data: bytes, content_type: str = "application/octet-stream") -> None:
+    """Persist bytes directly into the private bucket (used when small files arrive via /api/upload)."""
+    _request(
+        "POST",
+        f"{BUCKET}/{quote(path)}",
+        headers={
+            "apikey": _key(),
+            "Authorization": f"Bearer {_key()}",
+            "Content-Type": content_type,
+            "x-upsert": "true",
+        },
+        content=data,
+    )
 
 
 def download(path: str) -> bytes:
